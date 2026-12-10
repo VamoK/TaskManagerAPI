@@ -25,14 +25,6 @@ namespace TaskManagerAPI.Controllers
             //Add the task to the list
             _tasks.Add(task);
 
-            //return 400 if title is null or empty
-            if (task.Title == null || task.Title == "")
-            {
-                //return bad request if title is null or empty
-                return BadRequest("Title is required");
-            }
-
-
             return CreatedAtAction(nameof(GetTaskById), new { id = task.Id }, task);
         }
 
