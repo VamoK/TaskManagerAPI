@@ -17,6 +17,7 @@ namespace TaskManagerAPI.Controllers
         [HttpGet]
         public ActionResult<IEnumerable<TaskItem>> GetTasks()
         {
+            //Return all tasks
             return Ok(_tasks);
         }
     }
