@@ -25,6 +25,14 @@ namespace TaskManagerAPI.Controllers
             //Add the task to the list
             _tasks.Add(task);
 
+            //return 400 if title is null or empty
+            if (task.Title == null || task.Title == "")
+            {
+                //return bad request if title is null or empty
+                return BadRequest("Title is required");
+            }
+
+
             return CreatedAtAction(nameof(GetTaskById), new { id = task.Id }, task);
         }
 
@@ -37,7 +45,7 @@ namespace TaskManagerAPI.Controllers
             return Ok(_tasks);
         }
 
-        //GET : api/tasks{id}
+        //GET : api/tasks/{id}
         [HttpGet("{id}")]
         public ActionResult<TaskItem> GetTaskById(int id)
         {
@@ -53,6 +61,28 @@ namespace TaskManagerAPI.Controllers
 
             //return an object of the task
             return Ok(task);
+        }
+
+        //GET : api/tasks/{id}/completed=true
+        [HttpGet]
+        public ActionResult<IEnumerable<TaskItem>> GetCompletedTasks([FromQuery] bool? completed)
+        {
+            //Check if the completed is true
+            if (completed.HasValue)
+            {
+                //Get the value of completed
+                bool isCompleted = completed.Value;
+
+                //filter the task based on the completed value
+                var task = _tasks.Where(t => t.IsCompleted == isCompleted).ToList();
+
+                //return records based on the completed value
+                return Ok(task);
+            }
+
+
+            //If query has no value, return all tasks
+            return Ok(_tasks);
         }
 
 
@@ -97,6 +127,28 @@ namespace TaskManagerAPI.Controllers
             //If task is not null, remove the task from the list
             _tasks.Remove(task);
             return Ok("Task deleted successfully");
+        }
+
+        //P => PATCH
+        //PATCH : api/tasks/{id}/complete
+        [HttpPatch("{id}/complete")]
+        public ActionResult<TaskItem> patchTask(int id)
+        {
+            //Get task by ID
+            var task = _tasks.FirstOrDefault(t => t.Id == id);
+
+            //check if task is null
+            if (task == null)
+            {
+                //return 404 if task is not found
+                return NotFound("Task not found");
+            }
+
+            //If task is not null, update the task properties
+            task.IsCompleted = true;
+
+            return Ok(task);
+
         }
     }
 }
