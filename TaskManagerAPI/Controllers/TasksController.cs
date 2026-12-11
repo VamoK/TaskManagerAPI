@@ -13,134 +13,43 @@ namespace TaskManagerAPI.Controllers
 
         //Lets apply CRUD operations to our TaskItem model
 
-        //C => CREATE
-        //POST : api/tasks
+        //C => Create a new task
         [HttpPost]
-        public ActionResult<TaskItem> CreateTask(TaskItem task)
+        public ActionResult<IEnumerable<TaskItem>> CreateTask(TaskItem task)
         {
-            //Assign a unique ID to the new task
+            //Increment the ID for each task
             task.Id = _nextId++;
-            //Add a timestamp to the task
-            task.CreatedAt = DateTime.UtcNow;
-            //Add the task to the list
+
+            //add task to the list
             _tasks.Add(task);
 
-            return CreatedAtAction(nameof(GetTaskById), new { id = task.Id }, task);
+            return Ok(task);
         }
 
-        //R => READ
-        //GET : api/tasks
+
+        //R => Read Task(s)
+        //Get all tasks in the list
         [HttpGet]
-        public ActionResult<IEnumerable<TaskItem>> GetTasks()
+        public ActionResult<IEnumerable<TaskItem>> getAllTask()
         {
-            //Get All Task 
             return Ok(_tasks);
         }
 
-        //GET : api/tasks/{id}
-        [HttpGet("{id}")]
-        public ActionResult<TaskItem> GetTaskById(int id)
+        //Get a specific task by ID
+        [HttpGet("{Id}")]
+        public ActionResult<TaskItem> getTaskByID(int id)
         {
-            //Check if there is a task with that ID
+            //Get the data in the list by ID
             var task = _tasks.FirstOrDefault(t => t.Id == id);
 
-
+            //Check for null then return a 404 if not found
             if (task == null)
-            {
-                //return 404 if task is not found
-                return NotFound("Task not found");
+            {  
+                return NotFound("Task not found. Please verify the task ID and search again");
             }
 
-            //return an object of the task
+            //Return the task if found
             return Ok(task);
-        }
-
-        //GET : api/tasks/{id}/completed=true
-        [HttpGet]
-        public ActionResult<IEnumerable<TaskItem>> GetCompletedTasks([FromQuery] bool? completed)
-        {
-            //Check if the completed is true
-            if (completed.HasValue)
-            {
-                //Get the value of completed
-                bool isCompleted = completed.Value;
-
-                //filter the task based on the completed value
-                var task = _tasks.Where(t => t.IsCompleted == isCompleted).ToList();
-
-                //return records based on the completed value
-                return Ok(task);
-            }
-
-
-            //If query has no value, return all tasks
-            return Ok(_tasks);
-        }
-
-
-        //U => UPDATE
-        //PUT : api/tasks{id}
-        [HttpPut("{id}")]
-        public ActionResult<TaskItem> UpdateTask(int id, TaskItem UpdateTask)
-        {
-            //Get task by ID
-            var task = _tasks.FirstOrDefault(t => t.Id == id);
-
-            //check if task is null
-            if (task == null)
-            {
-                //Return 404 if task is not found
-                return NotFound("Task not found");
-            }
-
-            //If task is not null, update the task properties
-            task.Title = UpdateTask.Title;
-            task.Description = UpdateTask.Description;
-            task.IsCompleted = UpdateTask.IsCompleted;
-
-            return Ok(task);
-        }
-
-        //D => DELETE
-        //DELETE : api/tasks{id}
-        [HttpDelete("{id}")]
-        public ActionResult DeleteTask(int id)
-        {
-            //First , we need to find the task by ID
-            var task = _tasks.FirstOrDefault(t => t.Id == id);
-
-            //Check if task is null
-            if(task == null)
-            {
-                //return 404 if task is not found
-                return NotFound("Task not found");
-            }
-
-            //If task is not null, remove the task from the list
-            _tasks.Remove(task);
-            return Ok("Task deleted successfully");
-        }
-
-        //P => PATCH
-        //PATCH : api/tasks/{id}/complete
-        [HttpPatch("{id}/complete")]
-        public ActionResult<TaskItem> patchTask(int id)
-        {
-            //Get task by ID
-            var task = _tasks.FirstOrDefault(t => t.Id == id);
-
-            //check if task is null
-            if (task == null)
-            {
-                //return 404 if task is not found
-                return NotFound("Task not found");
-            }
-
-            //If task is not null, update the task properties
-            task.IsCompleted = true;
-
-            return Ok(task);
-
         }
     }
 }
