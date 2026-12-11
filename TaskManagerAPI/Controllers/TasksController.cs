@@ -51,5 +51,50 @@ namespace TaskManagerAPI.Controllers
             //Return the task if found
             return Ok(task);
         }
+
+        //GET : Get all tasks by status
+        [HttpGet]
+        public ActionResult<IEnumerable<TaskItem>> GetTasksByStatus([FromQuery] bool? completed)
+        {
+            //Get all tasks if no status is provided
+            var tasks = completed.HasValue ? _tasks.Where(t => t.IsCompleted == completed.Value).ToList() : _tasks;
+
+            return Ok(tasks);
+        }
+
+        //U => Update a task
+        [HttpPut("{Id}")]
+        public ActionResult<TaskItem> updteTask(int id, TaskItem updatedTask)
+        {
+            //Get the task by ID first
+            var task = _tasks.FirstOrDefault(t => t.Id == id);
+
+            //If null return a 404
+            if (task == null) return NotFound("Task not found. Please verify the task ID and search again");
+
+            //Update the task
+            task.Title = updatedTask.Title;
+            task.Description = updatedTask.Description;
+
+            //return the updated task
+            return Ok(task);
+        }
+
+        //P => Patch
+        [HttpPatch("{Id}")]
+        public ActionResult<TaskItem> PatchTask(int id, [FromQuery] bool? completed)
+        {
+            //Get the task by ID first
+            var task = _tasks.FirstOrDefault(t => t.Id == id);
+            //If null return a 404
+            if (task == null) return NotFound("Task not found. Please verify the task ID and search again");
+            //Update the task status if provided
+            if (completed.HasValue)
+            {
+                task.IsCompleted = completed.Value;
+            }
+            //return the updated task
+            return Ok(task);
+        }
     }
 }
