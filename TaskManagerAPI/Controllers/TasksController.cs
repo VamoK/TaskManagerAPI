@@ -1,4 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using TaskManagerAPI.Data;
 using TaskManagerAPI.Models;
 
 namespace TaskManagerAPI.Controllers
@@ -10,15 +12,23 @@ namespace TaskManagerAPI.Controllers
         private static readonly List<TaskItem> _tasks = new List<TaskItem>();
         private static int _nextId = 1;
 
+        private readonly AppDbContext _context;
+
+        public TasksController(AppDbContext context)
+        {
+            _context = context;
+        }
+
         //C => Create a new task
         [HttpPost]
-        public ActionResult<TaskItem> CreateTask(TaskItem task)
+        public async Task<ActionResult<TaskItem>> CreateTask(TaskItem task)
         {
-            task.Id = _nextId++;
+            task.Id = 0;
             task.CreatedAt = DateTime.UtcNow;
-            _tasks.Add(task);
 
-            //201 Created, with a Location header pointing to the new task
+            _context.TaskItems.Add(task);
+            await _context.SaveChangesAsync();
+
             return CreatedAtAction(nameof(GetTaskById), new { id = task.Id }, task);
         }
 
@@ -26,20 +36,23 @@ namespace TaskManagerAPI.Controllers
         //GET api/tasks
         //GET api/tasks?completed=true
         [HttpGet]
-        public ActionResult<IEnumerable<TaskItem>> GetAllTasks([FromQuery] bool? completed)
+        public async Task<ActionResult<IEnumerable<TaskItem>>> GetAllTasks([FromQuery] bool? completed)
         {
-            var tasks = completed.HasValue
-                ? _tasks.Where(t => t.IsCompleted == completed.Value).ToList()
-                : _tasks;
+            var query = _context.TaskItems.AsQueryable();
 
-            return Ok(tasks);
+            if(completed.HasValue)
+            {
+                query = query.Where(t => t.IsCompleted == completed.Value);
+            }
+ 
+            return Ok(await query.ToListAsync());
         }
 
         //R => Get a specific task by ID
         [HttpGet("{id}")]
-        public ActionResult<TaskItem> GetTaskById(int id)
+        public async Task<ActionResult<TaskItem>> GetTaskById(int id)
         {
-            var task = _tasks.FirstOrDefault(t => t.Id == id);
+            var task = await _context.TaskItems.FindAsync(id);
 
             if (task == null)
             {
@@ -51,29 +64,33 @@ namespace TaskManagerAPI.Controllers
 
         //U => Update a task
         [HttpPut("{id}")]
-        public ActionResult<TaskItem> UpdateTask(int id, TaskItem updatedTask)
+        public async Task<ActionResult<TaskItem>> UpdateTask(int id, TaskItem updatedTask)
         {
-            var task = _tasks.FirstOrDefault(t => t.Id == id);
+            var task = await _context.TaskItems.FindAsync(id);
 
             if (task == null) return NotFound("Task not found. Please verify the task ID and search again");
 
             task.Title = updatedTask.Title;
             task.Description = updatedTask.Description;
 
+            await _context.SaveChangesAsync();
+
             return Ok(task);
         }
 
         //P => Patch the completion status
         [HttpPatch("{id}")]
-        public ActionResult<TaskItem> PatchTask(int id, [FromQuery] bool? completed)
+        public async Task<ActionResult<TaskItem>> PatchTask(int id, [FromQuery] bool? completed)
         {
-            var task = _tasks.FirstOrDefault(t => t.Id == id);
+            var task = await _context.TaskItems.FindAsync(id);
 
             if (task == null) return NotFound("Task not found. Please verify the task ID and search again");
 
             if (completed.HasValue)
             {
                 task.IsCompleted = completed.Value;
+
+                await _context.SaveChangesAsync();
             }
 
             return Ok(task);
