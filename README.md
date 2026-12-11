@@ -177,8 +177,8 @@ TaskManagerAPI/
 - [x] Basic CRUD with in-memory storage
 - [x] Model validation
 - [x] Filter tasks by completion status
-- [ ] `PATCH /api/tasks/{id}/complete` endpoint
-- [ ] Entity Framework Core with SQL Server or PostgreSQL
+- [x] PATCH /api/tasks/{id}/complete endpoint
+- [ ] `Entity Framework Core with SQL Server or PostgreSQL`
 - [ ] DTOs and a service layer
 - [ ] User registration and login with JWT authentication
 - [ ] Pagination and sorting
@@ -205,11 +205,7 @@ This project is part of my journey to becoming a full backend developer. Key con
 
 **Your Name**
 
-- GitHub: [@your-username](https://github.com/your-username)
-- LinkedIn: [your-profile](https://linkedin.com/in/your-profile)
+- GitHub: [@VamoK](https://github.com/VamoK)
+- LinkedIn: [Vamokuhle Khumalo](https://linkedin.com/in/vamokuhle-khumalo-4a2004259)
 
 ---
-
-## License
-
-This project is open source and available under the [MIT License](LICENSE).
