@@ -2,7 +2,7 @@
 
 A RESTful API for managing tasks, built with **ASP.NET Core** and **C#**. This project is being developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with a database, authentication, testing, and deployment.
 
-![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)
+![.NET](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?logo=csharp&logoColor=white)
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
 
@@ -49,7 +49,7 @@ A RESTful API for managing tasks, built with **ASP.NET Core** and **C#**. This p
 
 ### Prerequisites
 
-- [.NET SDK](https://dotnet.microsoft.com/download) (8.0 or later)
+- [.NET SDK](https://dotnet.microsoft.com/download) (11.0 or later)
 - A code editor such as [Visual Studio](https://visualstudio.microsoft.com/) or [VS Code](https://code.visualstudio.com/)
 - [Postman](https://www.postman.com/downloads/) for testing the endpoints
 
