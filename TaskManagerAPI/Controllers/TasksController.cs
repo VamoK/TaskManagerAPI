@@ -9,8 +9,6 @@ namespace TaskManagerAPI.Controllers
     [Route("api/[controller]")]
     public class TasksController : ControllerBase
     {
-        private static readonly List<TaskItem> _tasks = new List<TaskItem>();
-        private static int _nextId = 1;
 
         private readonly AppDbContext _context;
 
