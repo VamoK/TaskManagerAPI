@@ -203,7 +203,7 @@ This project is part of my journey to becoming a full backend developer. Key con
 
 ## Author
 
-**Your Name**
+**Vamokuhle Khumalo**
 
 - GitHub: [@VamoK](https://github.com/VamoK)
 - LinkedIn: [Vamokuhle Khumalo](https://linkedin.com/in/vamokuhle-khumalo-4a2004259)
