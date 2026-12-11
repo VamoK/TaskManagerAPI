@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace TaskManagerAPI.Models
 {
@@ -6,6 +7,7 @@ namespace TaskManagerAPI.Models
     //we indicate that the property can be null. This allows us to create a task without providing a title, making it optional.
 
     //You can also add validation attributes to enforce certain rules, such as requiring a title or limiting the length of the title and description.
+    [Table("Tasks")]
     public class TaskItem
     {
         public int Id { get; set; }

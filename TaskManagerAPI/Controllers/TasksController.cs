@@ -35,16 +35,17 @@ namespace TaskManagerAPI.Controllers
         //R => Get all tasks, optionally filtered by status
         //GET api/tasks
         //GET api/tasks?completed=true
+        //R => Get all, optionally filtered by status
         [HttpGet]
         public async Task<ActionResult<IEnumerable<TaskItem>>> GetAllTasks([FromQuery] bool? completed)
         {
             var query = _context.TaskItems.AsQueryable();
 
-            if(completed.HasValue)
+            if (completed.HasValue)
             {
                 query = query.Where(t => t.IsCompleted == completed.Value);
             }
- 
+
             return Ok(await query.ToListAsync());
         }
 
@@ -98,13 +99,14 @@ namespace TaskManagerAPI.Controllers
 
         //D => Delete a task
         [HttpDelete("{id}")]
-        public IActionResult DeleteTask(int id)
+        public async Task<IActionResult> DeleteTask(int id)
         {
-            var task = _tasks.FirstOrDefault(t => t.Id == id);
+            var task = await _context.TaskItems.FindAsync(id);
 
             if (task == null) return NotFound("Task not found. Please verify the task ID and search again");
 
-            _tasks.Remove(task);
+            _context.TaskItems.Remove(task);
+            await _context.SaveChangesAsync();
 
             //204 No Content is the standard response for a successful delete
             return NoContent();
