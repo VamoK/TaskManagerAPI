@@ -17,97 +17,125 @@ namespace TaskManagerAPI.Controllers
             _context = context;
         }
 
-        //C => Create a new task
+        //USE CRUD operations for tasks
+
+        //C => CREATE TASK
+        //POST: api/tasks
+        /**
+         * Create a new task in the database
+         * @param item - the task item to create
+         * @return the created task item
+         */
         [HttpPost]
-        public async Task<ActionResult<TaskItem>> CreateTask(TaskItem task)
+        public async Task<ActionResult<TaskItem>> CreateTask(TaskItem item)
         {
-            task.Id = 0;
-            task.CreatedAt = DateTime.UtcNow;
+            //Add data to the task
+            item.Id = 0;
+            item.CreatedAt = DateTime.UtcNow;
 
-            _context.TaskItems.Add(task);
-            await _context.SaveChangesAsync();
+            //Save task to the database
+            _context.Add(item);
 
-            return CreatedAtAction(nameof(GetTaskById), new { id = task.Id }, task);
+            //Save data to the DB
+            _context.SaveChangesAsync();
+
+            return CreatedAtAction(nameof(CreateTask), new { id = item.Id }, item);
         }
 
-        //R => Get all tasks, optionally filtered by status
-        //GET api/tasks
-        //GET api/tasks?completed=true
-        //R => Get all, optionally filtered by status
+        //R => READ TASKS
+        //GET: api/tasks
+        /**
+         * Get all tasks from the database
+         * Also get tasks based on the query parameters passed in the request
+         * @param complete - optional query parameter to filter tasks based on completion status
+         * @return List of tasks
+         */
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<TaskItem>>> GetAllTasks([FromQuery] bool? completed)
+        public async Task<ActionResult<IEnumerable<TaskItem>>> GetTaskItems([FromQuery] bool? complete)
         {
-            var query = _context.TaskItems.AsQueryable();
+            //Get all tasks from the database
+            //return a list from the query
+            var tasks = _context.TaskItems.AsQueryable();
 
-            if (completed.HasValue)
+            //check if the parameter/attribute has a value
+            if (complete.HasValue)
             {
-                query = query.Where(t => t.IsCompleted == completed.Value);
+                tasks = tasks.Where(t => t.IsCompleted == complete.Value);
             }
 
-            return Ok(await query.ToListAsync());
+            //Return a list of all the Task Items within the search creteria
+
+            return Ok(await tasks.ToListAsync());
         }
 
-        //R => Get a specific task by ID
-        [HttpGet("{id}")]
-        public async Task<ActionResult<TaskItem>> GetTaskById(int id)
+        //U => UPDATE TASK
+        /** Update a task in the database
+         * @param id - the id of the task to update
+         * @param item - the updated task item
+         * @return the updated task item
+         */
+        [HttpPut("{id}")]
+        public async Task<ActionResult<TaskItem>> UpdateTaskItem(int id, TaskItem item)
         {
+            //Get the task by ID
             var task = await _context.TaskItems.FindAsync(id);
 
-            if (task == null)
-            {
-                return NotFound("Task not found. Please verify the task ID and search again");
-            }
+            //Check if the task exists
+            if(task == null) return NotFound("Task not put of the collecction. Please recheck the task id");
 
+            //Update the task properties
+            task.Title = item.Title;
+            task.Description = item.Description;
+
+            //Save changes to the database
+            await _context.SaveChangesAsync();
+
+            //return update task 
             return Ok(task);
         }
 
-        //U => Update a task
-        [HttpPut("{id}")]
-        public async Task<ActionResult<TaskItem>> UpdateTask(int id, TaskItem updatedTask)
+        //D => Delete Task
+        /** Delete Task from the database
+         *@param id - the id of the task to delete
+         *return nothing
+        */
+       public async Task<ActionResult> DeleteTask(int id)
         {
+            //Get the task to be deleted
             var task = await _context.TaskItems.FindAsync(id);
 
-            if (task == null) return NotFound("Task not found. Please verify the task ID and search again");
+            //check if the tem is not null
+            if (task == null) return NotFound("TAsk not found");
 
-            task.Title = updatedTask.Title;
-            task.Description = updatedTask.Description;
+            _context.TaskItems.Remove(task);
 
             await _context.SaveChangesAsync();
 
-            return Ok(task);
+            return NoContent();
         }
 
-        //P => Patch the completion status
-        [HttpPatch("{id}")]
-        public async Task<ActionResult<TaskItem>> PatchTask(int id, [FromQuery] bool? completed)
+        //P => Patch
+        /** Patch the completion status
+         * @param id - ID of the task you want to patch
+         * @param item - the task item with the updated properties
+         * @return patched Task
+         */
+        public async Task<ActionResult<IEnumerable<TaskItem>>> PatchTask(int id, [FromQuery] bool? completed)
         {
+            //Get the task by ID
             var task = await _context.TaskItems.FindAsync(id);
 
-            if (task == null) return NotFound("Task not found. Please verify the task ID and search again");
+            //check if it exist in the DB
+            if(task == null) return NotFound("Task not found");
 
+            //check if the completed parameter has a value
             if (completed.HasValue)
             {
                 task.IsCompleted = completed.Value;
-
                 await _context.SaveChangesAsync();
             }
 
             return Ok(task);
-        }
-
-        //D => Delete a task
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteTask(int id)
-        {
-            var task = await _context.TaskItems.FindAsync(id);
-
-            if (task == null) return NotFound("Task not found. Please verify the task ID and search again");
-
-            _context.TaskItems.Remove(task);
-            await _context.SaveChangesAsync();
-
-            //204 No Content is the standard response for a successful delete
-            return NoContent();
         }
     }
 }
