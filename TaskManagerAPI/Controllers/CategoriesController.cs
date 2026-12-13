@@ -32,7 +32,7 @@ namespace TaskManagerAPI.Controllers
 
             if (query == null) return NotFound("Category not found");
 
-            return Ok(query);
+            return Ok(new CategoryDto { Id = query.Id, Name = query.Name});
         }
 
         [HttpPost]
@@ -46,7 +46,32 @@ namespace TaskManagerAPI.Controllers
             return Created($"api/categories/{category.Id}", dto);
         }
 
-        
+        [HttpPut]
+        public async Task<ActionResult<CategoryDto>> UpdateCategory(int id, CategoryDto dto)
+        {
+            var query = await _Context.Categories.FindAsync(id);
+
+            if (query == null) return NotFound("Category not found");
+
+            query.Name = dto.Name;
+
+            await _Context.SaveChangesAsync();
+
+            return Ok(new CategoryDto { Id = query.Id, Name = query.Name });
+        }
+
+        [HttpDelete]
+        public async Task<ActionResult> DeleteCategory(int id)
+        {
+            var query = await _Context.Categories.FindAsync(id);
+
+            if (query == null) return NotFound("Category Not Found");
+
+            _Context.Remove(query);
+            await _Context.SaveChangesAsync();
+
+            return NoContent();
+        }
         
     }
 }
