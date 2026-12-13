@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211094753_InitialCreate";
+    public override string LastMigrationId => "20261213170717_AddCategories";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,24 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+        modelBuilder.Entity("TaskManagerAPI.Models.Category", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.HasKey("Id");
+
+                b.ToTable("Category");
+            });
+
         modelBuilder.Entity("TaskManagerAPI.Models.TaskItem", b =>
             {
                 var id = b.Property<int>("Id")
@@ -34,6 +52,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int?>("CategoryId")
+                    .HasColumnType("int");
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime2");
@@ -50,7 +71,24 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("CategoryId");
+
                 b.ToTable("Tasks");
+            });
+
+        modelBuilder.Entity("TaskManagerAPI.Models.TaskItem", b =>
+            {
+                b.HasOne("TaskManagerAPI.Models.Category", "Category")
+                    .WithMany("Tasks")
+                    .HasForeignKey("CategoryId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("Category");
+            });
+
+        modelBuilder.Entity("TaskManagerAPI.Models.Category", b =>
+            {
+                b.Navigation("Tasks");
             });
 #pragma warning restore 612, 618
     }

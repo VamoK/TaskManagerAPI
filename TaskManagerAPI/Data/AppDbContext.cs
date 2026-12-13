@@ -10,5 +10,15 @@ namespace TaskManagerAPI.Data
         {
         }
         public DbSet<TaskItem> TaskItems { get; set; }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            // Configure the relationship between TaskItem and Category
+            modelBuilder.Entity<TaskItem>()
+                .HasOne(t => t.Category)
+                .WithMany(c => c.Tasks)
+                .HasForeignKey(t => t.CategoryId)
+                .OnDelete(DeleteBehavior.SetNull); // Set CategoryId to null when a Category is deleted
+        }
     }
 }

@@ -17,5 +17,9 @@ namespace TaskManagerAPI.Models
         public string? Description { get; set; }
         public bool IsCompleted { get; set; }
         public DateTime CreatedAt { get; set; }
+
+        //Foreign key for Category
+        public int? CategoryId { get; set; }
+        public Category? Category { get; set; }
     }
 }
