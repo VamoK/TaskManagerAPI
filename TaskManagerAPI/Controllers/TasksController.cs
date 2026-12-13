@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TaskManagerAPI.Data;
+using TaskManagerAPI.Dtos;
 using TaskManagerAPI.Models;
 
 namespace TaskManagerAPI.Controllers
@@ -17,6 +18,17 @@ namespace TaskManagerAPI.Controllers
             _context = context;
         }
 
+        private static TaskResponseDto ToDto(TaskItem t) => new()
+        {
+            Id = t.Id,
+            Title = t.Title,
+            Description = t.Description,
+            IsCompleted = t.IsCompleted,
+            CreatedAt = t.CreatedAt,
+            CategoryId = t.CategoryId,
+            CategoryName = t.Category?.Name
+        };
+
         //USE CRUD operations for tasks
 
         //C => CREATE TASK
@@ -27,8 +39,12 @@ namespace TaskManagerAPI.Controllers
          * @return the created task item
          */
         [HttpPost]
-        public async Task<ActionResult<TaskItem>> CreateTask(TaskItem item)
+        public async Task<ActionResult<TaskItem>> CreateTask(TaskRequestDto dto)
         {
+
+            //Check if the category exists in the database
+            if (dto.CategoryId.HasValue && !await _context.Categories.AnyAsync(c => c.Id == dto.CategoryId))
+                return BadRequest("Category does not exist");
             //Add data to the task
             item.Id = 0;
             item.CreatedAt = DateTime.UtcNow;
