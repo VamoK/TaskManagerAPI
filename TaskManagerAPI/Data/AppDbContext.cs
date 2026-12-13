@@ -10,7 +10,7 @@ namespace TaskManagerAPI.Data
         {
         }
         public DbSet<TaskItem> TaskItems { get; set; }
-
+        public DbSet<Category> Categories { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             // Configure the relationship between TaskItem and Category

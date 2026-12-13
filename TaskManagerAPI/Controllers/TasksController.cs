@@ -45,17 +45,22 @@ namespace TaskManagerAPI.Controllers
             //Check if the category exists in the database
             if (dto.CategoryId.HasValue && !await _context.Categories.AnyAsync(c => c.Id == dto.CategoryId))
                 return BadRequest("Category does not exist");
-            //Add data to the task
-            item.Id = 0;
-            item.CreatedAt = DateTime.UtcNow;
 
-            //Save task to the database
-            _context.Add(item);
 
-            //Save data to the DB
-            _context.SaveChangesAsync();
+            var task = new TaskItem
+            {
+                Title = dto.Title,
+                Description = dto.Description,
+                CategoryId = dto.CategoryId
+            };
 
-            return CreatedAtAction(nameof(CreateTask), new { id = item.Id }, item);
+            _context.TaskItems.Add(task);
+
+            await _context.SaveChangesAsync();
+            await _context.Entry(task).Reference(t => t.Category).LoadAsync();
+
+            return CreatedAtAction(nameof(GetTAskById), new { id = task.Id }, ToDto(task));
+
         }
 
         //R => READ TASKS
@@ -67,21 +72,31 @@ namespace TaskManagerAPI.Controllers
          * @return List of tasks
          */
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<TaskItem>>> GetTaskItems([FromQuery] bool? complete)
+        public async Task<ActionResult<IEnumerable<TaskResponseDto>>> GetTaskItems([FromQuery] bool? complete)
         {
             //Get all tasks from the database
             //return a list from the query
-            var tasks = _context.TaskItems.AsQueryable();
+            var query = _context.TaskItems.Include(t => t.Category).AsQueryable();
 
             //check if the parameter/attribute has a value
             if (complete.HasValue)
             {
-                tasks = tasks.Where(t => t.IsCompleted == complete.Value);
+                query = query.Where(t => t.IsCompleted == complete.Value);
             }
 
-            //Return a list of all the Task Items within the search creteria
+            var tasks = await query.ToListAsync();
 
-            return Ok(await tasks.ToListAsync());
+            //Return a list of all the Task Items within the search creteria
+            return Ok(tasks.Select(ToDto));
+        }
+
+        public async Task<ActionResult<IEnumerable<TaskResponseDto>>> GetTAskById(int id)
+        {
+            var task = await _context.TaskItems.Include(t => t.Category).FirstOrDefaultAsync(t => t.Id == id);
+
+            if (task == null) return NotFound("Task not found");
+
+            return Ok(ToDto(task));
         }
 
         //U => UPDATE TASK
