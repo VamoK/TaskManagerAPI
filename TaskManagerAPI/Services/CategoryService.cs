@@ -1,12 +1,28 @@
-﻿using TaskManagerAPI.Dtos;
+﻿using TaskManagerAPI.Data;
+using TaskManagerAPI.Dtos;
+using TaskManagerAPI.Models;
 
 namespace TaskManagerAPI.Services
 {
     public class CategoryService : ICategoryService
     {
-        public Task<CategoryDto> CreateAsync(CategoryDto dto)
+
+        private readonly AppDbContext _db;
+
+        public CategoryService(AppDbContext db)
         {
-            throw new NotImplementedException();
+            _db = db;
+        }
+
+        public async Task<CategoryDto> CreateAsync(CategoryDto dto)
+        {
+            var category = new Category { Name = dto.Name };
+
+            _db.Categories.Add(category);
+
+            await _db.SaveChangesAsync();
+
+            return new CategoryDto { Id = category.Id, Name = category.Name };
         }
 
         public Task<bool> DeleteAsync(int id)
