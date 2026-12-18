@@ -38,37 +38,27 @@ namespace TaskManagerAPI.Controllers
         [HttpPost]
         public async Task<ActionResult<CategoryDto>> Create(CategoryDto dto)
         {
-            var category = new Category { Name = dto.Name };
-            _Context.Categories.Add(category);
-            await _Context.SaveChangesAsync();
+            var category = await _categoryService.CreateAsync(dto);
 
-            dto.Id = category.Id;
-            return Created($"api/categories/{category.Id}", dto);
+            return CreatedAtAction(nameof(GetCategoryById), new { Id = category.Id}, category);
         }
 
         [HttpPut]
         public async Task<ActionResult<CategoryDto>> UpdateCategory(int id, CategoryDto dto)
         {
-            var query = await _Context.Categories.FindAsync(id);
+            var category = await _categoryService.UpdateAsync(id, dto);
 
-            if (query == null) return NotFound("Category not found");
+            if (category == null) return NotFound("Category not found");
 
-            query.Name = dto.Name;
-
-            await _Context.SaveChangesAsync();
-
-            return Ok(new CategoryDto { Id = query.Id, Name = query.Name });
+            return Ok(category);
         }
 
         [HttpDelete]
         public async Task<ActionResult> DeleteCategory(int id)
         {
-            var query = await _Context.Categories.FindAsync(id);
+            var deleted = await _categoryService.DeleteAsync(id);
 
-            if (query == null) return NotFound("Category Not Found");
-
-            _Context.Remove(query);
-            await _Context.SaveChangesAsync();
+            if (!deleted) return NotFound("Category not found");
 
             return NoContent();
         }
