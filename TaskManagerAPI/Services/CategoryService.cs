@@ -1,4 +1,5 @@
-﻿using TaskManagerAPI.Data;
+﻿using Microsoft.EntityFrameworkCore;
+using TaskManagerAPI.Data;
 using TaskManagerAPI.Dtos;
 using TaskManagerAPI.Models;
 
@@ -25,24 +26,45 @@ namespace TaskManagerAPI.Services
             return new CategoryDto { Id = category.Id, Name = category.Name };
         }
 
-        public Task<bool> DeleteAsync(int id)
+        public async Task<bool> DeleteAsync(int id)
         {
-            throw new NotImplementedException();
+            var del = await _db.Categories.FindAsync(id);
+
+            if(del == null)
+            {
+                return false;
+            }
+
+            _db.Categories.Remove(del);
+            await _db.SaveChangesAsync();
+            return true;
         }
 
-        public Task<IEnumerable<CategoryDto>> GetAllAsync()
+        public async Task<IEnumerable<CategoryDto>> GetAllAsync()
         {
-            throw new NotImplementedException();
+            return await _db.Categories.Select(c => new CategoryDto { Id = c.Id, Name = c.Name }).ToListAsync();
         }
 
-        public Task<CategoryDto> GetByIdAsync(int id)
+        public async Task<CategoryDto> GetByIdAsync(int id)
         {
-            throw new NotImplementedException();
+            var category = await _db.Categories.FindAsync(id);
+
+            if (category == null) return null;
+
+            return new CategoryDto { Id = category.Id, Name = category.Name };
         }
 
-        public Task<CategoryDto> UpdateAsync(int id, CategoryDto dto)
+        public async Task<CategoryDto> UpdateAsync(int id, CategoryDto dto)
         {
-            throw new NotImplementedException();
+            var category = await _db.Categories.FindAsync(id);
+
+            if (category == null) return null;
+
+            category.Name = dto.Name;
+
+            await _db.SaveChangesAsync();
+
+            return new CategoryDto { Id = category.Id, Name = category.Name };
         }
     }
 }

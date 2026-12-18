@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskManagerAPI.Data;
 using TaskManagerAPI.Dtos;
 using TaskManagerAPI.Models;
+using TaskManagerAPI.Services;
 
 namespace TaskManagerAPI.Controllers
 {
@@ -10,29 +11,28 @@ namespace TaskManagerAPI.Controllers
     [Route("api/[controller]")]
     public class CategoriesController : ControllerBase
     {
-        private readonly AppDbContext _Context;
+        private readonly ICategoryService _categoryService;
 
-        public CategoriesController(AppDbContext context)
+        public CategoriesController(ICategoryService categoryService)
         {
-            _Context = context;
+            _categoryService = categoryService;
         }
 
         [HttpGet]
         public async Task<ActionResult<IEnumerable<CategoryDto>>> GetAll()
         {
-            var categories = await _Context.Categories.Select(c => new CategoryDto { Id = c.Id, Name = c.Name }).ToListAsync();
 
-            return Ok(categories);
+            return Ok(await _categoryService.GetAllAsync());
         }
 
         [HttpGet]
         public async Task<ActionResult<CategoryDto>> GetCategoryById(int id)
         {
-            var query = await _Context.Categories.FindAsync(id);
+            var category = await _categoryService.GetByIdAsync(id);
 
-            if (query == null) return NotFound("Category not found");
+            if (category == null) return NotFound("Category not found");
 
-            return Ok(new CategoryDto { Id = query.Id, Name = query.Name});
+            return Ok(category);
         }
 
         [HttpPost]
