@@ -1,6 +1,6 @@
 # Task Manager API
 
-A RESTful API for managing tasks, built with **ASP.NET Core**, **Entity Framework Core**, and **Azure SQL Database**. This project is being developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with authentication, testing, and deployment.
+A RESTful API for managing tasks and categories, built with **ASP.NET Core**, **Entity Framework Core**, and **Azure SQL Database**. This project is being developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with authentication, testing, and deployment.
 
 ![.NET](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?logo=csharp&logoColor=white)
@@ -16,6 +16,7 @@ A RESTful API for managing tasks, built with **ASP.NET Core**, **Entity Framewor
 - [Tech Stack](#tech-stack)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
+- [Data Model](#data-model)
 - [API Endpoints](#api-endpoints)
 - [Request and Response Examples](#request-and-response-examples)
 - [Project Structure](#project-structure)
@@ -27,15 +28,18 @@ A RESTful API for managing tasks, built with **ASP.NET Core**, **Entity Framewor
 
 ## Features
 
-- Full CRUD operations: create, read, update, and delete tasks
+- Full CRUD operations for **tasks** and **categories**
+- One-to-many relationship: a category has many tasks, and a task can optionally belong to one category
 - Persistent storage in **Azure SQL Database** using Entity Framework Core
 - Database schema managed through EF Core migrations
+- **DTOs** (Data Transfer Objects) separate what clients send and receive from the database entities, which prevents over-posting and circular JSON references
 - Asynchronous data access with `async`/`await`
 - Filter tasks by completion status using a query string
 - Mark a task as completed or not completed with a single PATCH request
 - Input validation with Data Annotations (a missing or empty title returns `400 Bad Request`)
+- Referential checks: assigning a task to a category that does not exist returns `400 Bad Request`
+- Deleting a category keeps its tasks (their category is set to `null`)
 - Correct HTTP status codes, including `201 Created` and `204 No Content`
-- Helpful `404 Not Found` messages when a task ID does not exist
 - Secrets kept out of source control with .NET User Secrets
 
 ---
@@ -130,35 +134,63 @@ Replace the placeholders with your own Azure SQL details. You can copy the conne
 
 ---
 
+## Data Model
+
+```
+Category (1) ────────< (many) TaskItem
+```
+
+| Entity | Fields |
+| --- | --- |
+| **TaskItem** | `Id`, `Title` (required, max 100), `Description`, `IsCompleted`, `CreatedAt`, `CategoryId` (optional) |
+| **Category** | `Id`, `Name` (required, max 50) |
+
+Deleting a category does not delete its tasks. Their `CategoryId` is set to `null`.
+
+---
+
 ## API Endpoints
+
+### Tasks
 
 Base route: `/api/tasks`
 
 | Method | Endpoint | Description | Responses |
 | --- | --- | --- | --- |
-| `GET` | `/api/tasks` | Get all tasks | `200 OK` |
+| `GET` | `/api/tasks` | Get all tasks (includes category name) | `200 OK` |
 | `GET` | `/api/tasks?completed=true` | Get tasks filtered by completion status (`true` or `false`) | `200 OK` |
 | `GET` | `/api/tasks/{id}` | Get a single task by ID | `200 OK`, `404 Not Found` |
 | `POST` | `/api/tasks` | Create a new task | `201 Created`, `400 Bad Request` |
-| `PUT` | `/api/tasks/{id}` | Update a task's title and description | `200 OK`, `400 Bad Request`, `404 Not Found` |
+| `PUT` | `/api/tasks/{id}` | Update a task's title, description, and category | `200 OK`, `400 Bad Request`, `404 Not Found` |
 | `PATCH` | `/api/tasks/{id}?completed=true` | Set a task's completion status | `200 OK`, `404 Not Found` |
 | `DELETE` | `/api/tasks/{id}` | Delete a task | `204 No Content`, `404 Not Found` |
+
+### Categories
+
+Base route: `/api/categories`
+
+| Method | Endpoint | Description | Responses |
+| --- | --- | --- | --- |
+| `GET` | `/api/categories` | Get all categories | `200 OK` |
+| `GET` | `/api/categories/{id}` | Get a single category by ID | `200 OK`, `404 Not Found` |
+| `POST` | `/api/categories` | Create a new category | `201 Created`, `400 Bad Request` |
+| `PUT` | `/api/categories/{id}` | Rename a category | `200 OK`, `400 Bad Request`, `404 Not Found` |
+| `DELETE` | `/api/categories/{id}` | Delete a category (its tasks are kept) | `204 No Content`, `404 Not Found` |
 
 ---
 
 ## Request and Response Examples
 
-### Create a task
+### Create a category
 
 **Request**
 
 ```http
-POST /api/tasks
+POST /api/categories
 Content-Type: application/json
 
 {
-  "title": "Learn Entity Framework Core",
-  "description": "Connect the API to Azure SQL"
+  "name": "Work"
 }
 ```
 
@@ -167,12 +199,40 @@ Content-Type: application/json
 ```json
 {
   "id": 1,
-  "title": "Learn Entity Framework Core",
-  "description": "Connect the API to Azure SQL",
-  "isCompleted": false,
-  "createdAt": "2026-12-11T18:30:00Z"
+  "name": "Work"
 }
 ```
+
+### Create a task in a category
+
+**Request**
+
+```http
+POST /api/tasks
+Content-Type: application/json
+
+{
+  "title": "Finish quarterly report",
+  "description": "Send to the team by Friday",
+  "categoryId": 1
+}
+```
+
+**Response** `201 Created`
+
+```json
+{
+  "id": 1,
+  "title": "Finish quarterly report",
+  "description": "Send to the team by Friday",
+  "isCompleted": false,
+  "createdAt": "2026-12-13T18:30:00Z",
+  "categoryId": 1,
+  "categoryName": "Work"
+}
+```
+
+Fields such as `id`, `isCompleted`, and `createdAt` cannot be set by the client. They are controlled by the API.
 
 ### Filter tasks by status
 
@@ -188,10 +248,12 @@ GET /api/tasks?completed=false
 [
   {
     "id": 1,
-    "title": "Learn Entity Framework Core",
-    "description": "Connect the API to Azure SQL",
+    "title": "Finish quarterly report",
+    "description": "Send to the team by Friday",
     "isCompleted": false,
-    "createdAt": "2026-12-11T18:30:00Z"
+    "createdAt": "2026-12-13T18:30:00Z",
+    "categoryId": 1,
+    "categoryName": "Work"
   }
 ]
 ```
@@ -209,10 +271,12 @@ PATCH /api/tasks/1?completed=true
 ```json
 {
   "id": 1,
-  "title": "Learn Entity Framework Core",
-  "description": "Connect the API to Azure SQL",
+  "title": "Finish quarterly report",
+  "description": "Send to the team by Friday",
   "isCompleted": true,
-  "createdAt": "2026-12-11T18:30:00Z"
+  "createdAt": "2026-12-13T18:30:00Z",
+  "categoryId": 1,
+  "categoryName": "Work"
 }
 ```
 
@@ -225,6 +289,26 @@ DELETE /api/tasks/1
 ```
 
 **Response** `204 No Content`
+
+### Category does not exist
+
+**Request**
+
+```http
+POST /api/tasks
+Content-Type: application/json
+
+{
+  "title": "Plan holiday",
+  "categoryId": 999
+}
+```
+
+**Response** `400 Bad Request`
+
+```
+Category does not exist
+```
 
 ### Task not found
 
@@ -273,34 +357,38 @@ Content-Type: application/json
 ```
 TaskManagerAPI/
 ├── Controllers/
-│   └── TasksController.cs    # HTTP endpoints for tasks
+│   ├── TasksController.cs        # HTTP endpoints for tasks
+│   └── CategoriesController.cs   # HTTP endpoints for categories
 ├── Data/
-│   └── AppDbContext.cs       # EF Core database context
-├── Migrations/               # EF Core migration history
+│   └── AppDbContext.cs           # EF Core database context and relationships
+├── Dtos/
+│   └── TaskRequestDto.cs         # Request/response shapes (task and category DTOs)
+├── Migrations/                   # EF Core migration history
 ├── Models/
-│   └── TaskItem.cs           # Task entity with validation rules
+│   ├── TaskItem.cs               # Task entity with validation rules
+│   └── Category.cs               # Category entity
 ├── Properties/
-│   └── launchSettings.json   # Local run configuration
-├── appsettings.json          # Application configuration (no secrets)
-├── Program.cs                # Application entry point and service setup
-└── TaskManagerAPI.csproj     # Project file
+│   └── launchSettings.json       # Local run configuration
+├── appsettings.json              # Application configuration (no secrets)
+├── Program.cs                    # Application entry point and service setup
+└── TaskManagerAPI.csproj         # Project file
 ```
 
 ---
 
 ## Roadmap
 
-- [x] Full CRUD endpoints
+- [x] Full CRUD endpoints for tasks
 - [x] Model validation
 - [x] Filter tasks by completion status
 - [x] PATCH endpoint to update completion status
-- [x] DELETE endpoint
-- [x] Return `201 Created` from the POST endpoint
 - [x] Entity Framework Core with Azure SQL Database
 - [x] Async data access and EF Core migrations
-- [ ] Categories with a one-to-many relationship
-- [ ] DTOs and a service layer
+- [x] Categories with a one-to-many relationship
+- [x] DTOs for requests and responses
+- [ ] Service layer (separate business logic from controllers)
 - [ ] User registration and login with JWT authentication
+- [ ] Users only see their own tasks
 - [ ] Pagination and sorting
 - [ ] Global error handling and structured logging (Serilog)
 - [ ] Unit tests with xUnit
@@ -321,6 +409,9 @@ This project is part of my journey to becoming a full backend developer. Key con
 - Choosing the right HTTP status codes for each operation
 - Dependency injection and registering services before `builder.Build()`
 - Entity Framework Core: `DbContext`, `DbSet`, migrations, and `SaveChangesAsync()`
+- Modelling one-to-many relationships and configuring delete behaviour
+- Loading related data with `.Include()`
+- Using DTOs to control exactly what an API accepts and returns
 - Connecting to Azure SQL Database and managing firewall rules
 - Keeping secrets out of source control with User Secrets
 
