@@ -63,13 +63,14 @@ namespace TaskManagerAPI.Controllers
          * @return List of tasks
          */
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<TaskResponseDto>>> GetTaskItems([FromQuery] bool? complete)
+        public async Task<ActionResult<IEnumerable<TaskResponseDto>>> GetTaskItems([FromQuery] bool? completed)
         {
-            var query = await _taskItem.GetTasksAsyn(complete);
+            var query = await _taskItem.GetTasksAsyn(completed);
 
             return Ok(query);
         }
 
+        [HttpGet("{id}")]
         public async Task<ActionResult<IEnumerable<TaskResponseDto>>> GetTAskById(int id)
         {
             var task = await _taskItem.GetTaskByIdAsync(id);
@@ -103,6 +104,7 @@ namespace TaskManagerAPI.Controllers
          *@param id - the id of the task to delete
          *return nothing
         */
+        [HttpDelete("{id}")]
        public async Task<ActionResult> DeleteTask(int id)
         {
             //Get the task to be deleted
@@ -120,6 +122,7 @@ namespace TaskManagerAPI.Controllers
          * @param item - the task item with the updated properties
          * @return patched Task
          */
+        [HttpPatch("{id}")]
         public async Task<ActionResult<IEnumerable<TaskItem>>> PatchTask(int id, [FromQuery] bool? completed)
         {
             //Get the task by ID

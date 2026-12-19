@@ -17,6 +17,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 
+builder.Services.AddScoped<ITaskItem, TaskItemService>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

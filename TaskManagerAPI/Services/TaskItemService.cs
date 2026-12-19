@@ -71,7 +71,10 @@ namespace TaskManagerAPI.Services
 
             if (query == null) return null;
 
-            query.IsCompleted = completed.Value;
+            if(completed.HasValue)
+            {
+                query.IsCompleted = completed.Value;
+            }
 
             await _db.SaveChangesAsync();
 
