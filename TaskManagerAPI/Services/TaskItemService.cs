@@ -22,8 +22,23 @@ namespace TaskManagerAPI.Services
             _db.TaskItems.Add(taskItem);
 
             await _db.SaveChangesAsync();
+            //await _context.Entry(task).Reference(t => t.Category).LoadAsync();
+            await _db.Entry(taskItem).Reference(t => t.Category).LoadAsync();
 
             return new TaskRequestDto { Title = taskItem.Title, Description = taskItem.Description, CategoryId = taskItem.CategoryId };
+        }
+
+        public async Task<bool> deleteTask(int id)
+        {
+            var query = await _db.TaskItems.FindAsync(id);
+
+            if (query == null) return false;
+
+            _db.TaskItems.Remove(query);
+
+            await _db.SaveChangesAsync();
+
+            return true;
         }
 
         public async Task<TaskResponseDto> GetTaskByIdAsync(int id)
@@ -49,13 +64,14 @@ namespace TaskManagerAPI.Services
             return tasks.Select(t => new TaskResponseDto { Title = t.Title , Description = t.Description, CategoryId  = t.CategoryId, CreatedAt = t.CreatedAt});
         }
 
-        public async Task<TaskResponseDto> PatchTask(int id, bool completed)
+
+        public async Task<TaskResponseDto> PatchTask(int id, bool? completed)
         {
             var query = await _db.TaskItems.FindAsync(id);
 
             if (query == null) return null;
 
-            query.IsCompleted = completed;
+            query.IsCompleted = completed.Value;
 
             await _db.SaveChangesAsync();
 
