@@ -62,9 +62,19 @@ namespace TaskManagerAPI.Services
             return new TaskResponseDto { Title = query.Title, Description = query.Description, CategoryId = query.CategoryId, CreatedAt = query.CreatedAt };
         }
 
-        public Task<TaskResponseDto> UpdateTaskAsync(TaskResponseDto dto)
+        public async Task<TaskResponseDto> UpdateTaskAsync(int id, TaskResponseDto dto)
         {
-            throw new NotImplementedException();
+            var query = await _db.TaskItems.FindAsync(id);
+
+            if (query == null) return null;
+
+            query.Title = dto.Title;
+            query.Description = dto.Description;
+            query.CategoryId = dto.CategoryId;
+
+            await _db.SaveChangesAsync();
+
+            return new TaskResponseDto { Title = query.Title, Description = query.Description, CategoryId = query.CategoryId };
         }
     }
 }
