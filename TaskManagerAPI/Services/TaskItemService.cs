@@ -1,4 +1,5 @@
-﻿using TaskManagerAPI.Data;
+﻿using Microsoft.EntityFrameworkCore;
+using TaskManagerAPI.Data;
 using TaskManagerAPI.Dtos;
 using TaskManagerAPI.Models;
 
@@ -16,6 +17,8 @@ namespace TaskManagerAPI.Services
         {
             var taskItem = new TaskItem { Title = dto.Title, Description = dto.Description, CategoryId = dto.CategoryId};
 
+            taskItem.CreatedAt = DateTime.UtcNow;
+
             _db.TaskItems.Add(taskItem);
 
             await _db.SaveChangesAsync();
@@ -23,14 +26,27 @@ namespace TaskManagerAPI.Services
             return new TaskRequestDto { Title = taskItem.Title, Description = taskItem.Description, CategoryId = taskItem.CategoryId };
         }
 
-        public Task<TaskResponseDto> GetTaskByIdAsync(int id)
+        public async Task<TaskResponseDto> GetTaskByIdAsync(int id)
         {
-            throw new NotImplementedException();
+            var task = await _db.TaskItems.FindAsync(id);
+
+            if (task == null) return null;
+
+            return new TaskResponseDto { Title = task.Title, Description = task.Description, CategoryId = task.CategoryId };
         }
 
-        public Task<IEnumerable<TaskResponseDto>> GetTasksAsyn(bool completed)
+        public async Task<IEnumerable<TaskResponseDto>> GetTasksAsyn(bool? completed)
         {
-            throw new NotImplementedException();
+            var query = _db.TaskItems.Include(t => t.Category).AsQueryable();
+
+            if(completed.HasValue)
+            {
+                query = query.Where(t => t.IsCompleted == completed.Value);
+            }
+
+            var tasks = await query.ToListAsync();
+
+            return tasks.Select(t => new TaskResponseDto { Title = t.Title , Description = t.Description, CategoryId  = t.CategoryId, CreatedAt = t.CreatedAt});
         }
 
         public Task<TaskResponseDto> PatchTask(int id, bool completed)
