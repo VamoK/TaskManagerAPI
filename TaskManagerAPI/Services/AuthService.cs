@@ -37,6 +37,23 @@ namespace TaskManagerAPI.Services
             return CreateToken(user);
         }
 
+        public async Task<AuthResponseDto?> RegisterAsync(RegisterDto dto)
+        {
+            var email = dto.Email.Trim().ToLowerInvariant();
+
+            if (await _db.Users.AnyAsync(u => u.Email == email))
+                return null;
+
+            var user = new User { Email = dto.Email, CreatedAt = DateTime.UtcNow };
+            user.PasswordHash = _hasher.HashPassword(user, dto.Password);
+
+            _db.Users.Add(user);
+            await _db.SaveChangesAsync();
+
+            return CreateToken(user);
+        }
+
+
         private AuthResponseDto? CreateToken(User user)
         {
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
@@ -59,11 +76,6 @@ namespace TaskManagerAPI.Services
             var token = new JsonWebTokenHandler().CreateToken(decriptor);
 
             return new AuthResponseDto { Token = token, ExpiresAt = expires };
-        }
-
-        public Task<AuthResponseDto?> RegisterAsync(RegisterDto dto)
-        {
-            throw new NotImplementedException();
         }
     }
 }
