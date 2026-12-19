@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219144255_AddUSers";
+    public override string LastMigrationId => "20261219162124_AddUsersToTasks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -69,9 +69,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<int>("UserId")
+                    .HasColumnType("int");
+
                 b.HasKey("Id");
 
                 b.HasIndex("CategoryId");
+
+                b.HasIndex("UserId");
 
                 b.ToTable("Tasks");
             });
@@ -111,7 +116,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CategoryId")
                     .OnDelete(DeleteBehavior.SetNull);
 
+                b.HasOne("TaskManagerAPI.Models.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
                 b.Navigation("Category");
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("TaskManagerAPI.Models.Category", b =>

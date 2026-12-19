@@ -22,6 +22,13 @@ namespace TaskManagerAPI.Data
                 .OnDelete(DeleteBehavior.SetNull); // Set CategoryId to null when a Category is deleted
 
             modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
+
+            // Each task belongs to one user. Deleting a user deletes their tasks
+            modelBuilder.Entity<TaskItem>()
+                .HasOne(t => t.User)
+                .WithMany()
+                .HasForeignKey(t => t.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

@@ -25,9 +25,12 @@ namespace TaskManagerAPI.Services
             CategoryName = t.Category?.Name
         };
 
-        public async Task<IEnumerable<TaskResponseDto>> GetAllAsync(bool? completed)
+        public async Task<IEnumerable<TaskResponseDto>> GetAllAsync(int userId, bool? completed)
         {
-            var query = _db.TaskItems.Include(t => t.Category).AsQueryable();
+            // Start from the user's own tasks only
+            var query = _db.TaskItems
+                .Include(t => t.Category)
+                .Where(t => t.UserId == userId);
 
             if (completed.HasValue)
             {
@@ -38,16 +41,17 @@ namespace TaskManagerAPI.Services
             return tasks.Select(ToDto);
         }
 
-        public async Task<TaskResponseDto?> GetByIdAsync(int id)
+        public async Task<TaskResponseDto?> GetByIdAsync(int userId, int id)
         {
+            // Matching the owner here means someone else's task looks like it doesn't exist
             var task = await _db.TaskItems
                 .Include(t => t.Category)
-                .FirstOrDefaultAsync(t => t.Id == id);
+                .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
 
             return task == null ? null : ToDto(task);
         }
 
-        public async Task<TaskResult> CreateAsync(TaskRequestDto dto)
+        public async Task<TaskResult> CreateAsync(int userId, TaskRequestDto dto)
         {
             if (dto.CategoryId.HasValue &&
                 !await _db.Categories.AnyAsync(c => c.Id == dto.CategoryId))
@@ -60,7 +64,8 @@ namespace TaskManagerAPI.Services
                 Title = dto.Title,
                 Description = dto.Description,
                 CategoryId = dto.CategoryId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
+                UserId = userId   // The owner comes from the token, never from the request body
             };
 
             _db.TaskItems.Add(task);
@@ -70,9 +75,10 @@ namespace TaskManagerAPI.Services
             return new TaskResult(ToDto(task), TaskError.None);
         }
 
-        public async Task<TaskResult> UpdateAsync(int id, TaskRequestDto dto)
+        public async Task<TaskResult> UpdateAsync(int userId, int id, TaskRequestDto dto)
         {
-            var task = await _db.TaskItems.FindAsync(id);
+            var task = await _db.TaskItems
+                .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
 
             if (task == null) return new TaskResult(null, TaskError.TaskNotFound);
 
@@ -92,11 +98,11 @@ namespace TaskManagerAPI.Services
             return new TaskResult(ToDto(task), TaskError.None);
         }
 
-        public async Task<TaskResponseDto?> PatchAsync(int id, bool? completed)
+        public async Task<TaskResponseDto?> PatchAsync(int userId, int id, bool? completed)
         {
             var task = await _db.TaskItems
                 .Include(t => t.Category)
-                .FirstOrDefaultAsync(t => t.Id == id);
+                .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
 
             if (task == null) return null;
 
@@ -109,9 +115,10 @@ namespace TaskManagerAPI.Services
             return ToDto(task);
         }
 
-        public async Task<bool> DeleteAsync(int id)
+        public async Task<bool> DeleteAsync(int userId, int id)
         {
-            var task = await _db.TaskItems.FindAsync(id);
+            var task = await _db.TaskItems
+                .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
 
             if (task == null) return false;
 

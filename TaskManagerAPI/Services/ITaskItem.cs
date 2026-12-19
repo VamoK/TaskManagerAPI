@@ -2,13 +2,17 @@
 
 namespace TaskManagerAPI.Services
 {
+    /// <summary>
+    /// Task operations. Every method takes the ID of the logged-in user,
+    /// so a user can only ever touch their own tasks.
+    /// </summary>
     public interface ITaskService
     {
-        Task<IEnumerable<TaskResponseDto>> GetAllAsync(bool? completed);
-        Task<TaskResponseDto?> GetByIdAsync(int id);
-        Task<TaskResult> CreateAsync(TaskRequestDto dto);
-        Task<TaskResult> UpdateAsync(int id, TaskRequestDto dto);
-        Task<TaskResponseDto?> PatchAsync(int id, bool? completed);
-        Task<bool> DeleteAsync(int id);
+        Task<IEnumerable<TaskResponseDto>> GetAllAsync(int userId, bool? completed);
+        Task<TaskResponseDto?> GetByIdAsync(int userId, int id);
+        Task<TaskResult> CreateAsync(int userId, TaskRequestDto dto);
+        Task<TaskResult> UpdateAsync(int userId, int id, TaskRequestDto dto);
+        Task<TaskResponseDto?> PatchAsync(int userId, int id, bool? completed);
+        Task<bool> DeleteAsync(int userId, int id);
     }
 }
