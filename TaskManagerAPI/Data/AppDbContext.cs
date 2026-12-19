@@ -11,6 +11,7 @@ namespace TaskManagerAPI.Data
         }
         public DbSet<TaskItem> TaskItems { get; set; }
         public DbSet<Category> Categories { get; set; }
+        public DbSet<User> Users { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             // Configure the relationship between TaskItem and Category
@@ -19,6 +20,8 @@ namespace TaskManagerAPI.Data
                 .WithMany(c => c.Tasks)
                 .HasForeignKey(t => t.CategoryId)
                 .OnDelete(DeleteBehavior.SetNull); // Set CategoryId to null when a Category is deleted
+
+            modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
         }
     }
 }
