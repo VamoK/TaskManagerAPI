@@ -14,6 +14,7 @@ A RESTful API for managing tasks and categories, built with **ASP.NET Core**, **
 
 - [Features](#features)
 - [Tech Stack](#tech-stack)
+- [Architecture](#architecture)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
 - [Data Model](#data-model)
@@ -30,6 +31,7 @@ A RESTful API for managing tasks and categories, built with **ASP.NET Core**, **
 
 - Full CRUD operations for **tasks** and **categories**
 - One-to-many relationship: a category has many tasks, and a task can optionally belong to one category
+- **Service layer** that keeps business logic out of the controllers, with interfaces registered through dependency injection
 - Persistent storage in **Azure SQL Database** using Entity Framework Core
 - Database schema managed through EF Core migrations
 - **DTOs** (Data Transfer Objects) separate what clients send and receive from the database entities, which prevents over-posting and circular JSON references
@@ -55,6 +57,30 @@ A RESTful API for managing tasks and categories, built with **ASP.NET Core**, **
 | Validation | Data Annotations |
 | API Testing | Postman |
 | Version Control | Git and GitHub |
+
+---
+
+## Architecture
+
+The API follows a layered design, so each class has one job:
+
+```
+Client (Postman)
+      │
+      ▼
+ Controllers   ← HTTP only: read the request, call a service, choose the status code
+      │
+      ▼
+  Services     ← Business logic: validation rules, mapping entities to DTOs
+      │
+      ▼
+ AppDbContext  ← Data access: Entity Framework Core talking to Azure SQL
+```
+
+- **Controllers** never touch the database. They depend on service interfaces (`ITaskService`, `ICategoryService`).
+- **Services** know nothing about HTTP. They report outcomes through return values (`null`, `bool`, or a `TaskResult`), and the controller turns those into `200`, `400`, or `404`.
+- Services are registered with `AddScoped`, so one instance is created per request, matching the lifetime of the `DbContext`.
+- Because controllers depend on interfaces, services can be replaced with fakes in unit tests.
 
 ---
 
@@ -258,6 +284,35 @@ GET /api/tasks?completed=false
 ]
 ```
 
+### Update a task
+
+**Request**
+
+```http
+PUT /api/tasks/1
+Content-Type: application/json
+
+{
+  "title": "Finish quarterly report",
+  "description": "Send to the whole department",
+  "categoryId": 1
+}
+```
+
+**Response** `200 OK`
+
+```json
+{
+  "id": 1,
+  "title": "Finish quarterly report",
+  "description": "Send to the whole department",
+  "isCompleted": false,
+  "createdAt": "2026-12-13T18:30:00Z",
+  "categoryId": 1,
+  "categoryName": "Work"
+}
+```
+
 ### Mark a task as completed
 
 **Request**
@@ -272,7 +327,7 @@ PATCH /api/tasks/1?completed=true
 {
   "id": 1,
   "title": "Finish quarterly report",
-  "description": "Send to the team by Friday",
+  "description": "Send to the whole department",
   "isCompleted": true,
   "createdAt": "2026-12-13T18:30:00Z",
   "categoryId": 1,
@@ -359,6 +414,12 @@ TaskManagerAPI/
 ├── Controllers/
 │   ├── TasksController.cs        # HTTP endpoints for tasks
 │   └── CategoriesController.cs   # HTTP endpoints for categories
+├── Services/
+│   ├── ITaskService.cs           # Task service contract
+│   ├── TaskService.cs            # Task business logic and data access
+│   ├── TaskResult.cs             # Result type reporting success or the kind of failure
+│   ├── ICategoryService.cs       # Category service contract
+│   └── CategoryService.cs        # Category business logic and data access
 ├── Data/
 │   └── AppDbContext.cs           # EF Core database context and relationships
 ├── Dtos/
@@ -370,7 +431,7 @@ TaskManagerAPI/
 ├── Properties/
 │   └── launchSettings.json       # Local run configuration
 ├── appsettings.json              # Application configuration (no secrets)
-├── Program.cs                    # Application entry point and service setup
+├── Program.cs                    # Application entry point and service registration
 └── TaskManagerAPI.csproj         # Project file
 ```
 
@@ -386,7 +447,7 @@ TaskManagerAPI/
 - [x] Async data access and EF Core migrations
 - [x] Categories with a one-to-many relationship
 - [x] DTOs for requests and responses
-- [ ] Service layer (separate business logic from controllers)
+- [x] Service layer (business logic separated from controllers)
 - [ ] User registration and login with JWT authentication
 - [ ] Users only see their own tasks
 - [ ] Pagination and sorting
@@ -404,22 +465,13 @@ This project is part of my journey to becoming a full backend developer. Key con
 
 - How routing works in ASP.NET Core (`[Route]`, `[HttpGet]`, route vs query parameters)
 - Why a leading `/` in a route template overrides the controller's base route
+- Why every action needs its own route template or HTTP attribute to avoid ambiguous matches
 - Model binding and automatic validation with `[ApiController]`
 - Nullable reference types and how they affect validation
 - Choosing the right HTTP status codes for each operation
-- Dependency injection and registering services before `builder.Build()`
+- Dependency injection: interfaces, `AddScoped`, and registering services before `builder.Build()`
+- Layered architecture: keeping controllers, services, and data access separate
+- Reporting different failure types from a service with a result type
 - Entity Framework Core: `DbContext`, `DbSet`, migrations, and `SaveChangesAsync()`
-- Modelling one-to-many relationships and configuring delete behaviour
-- Loading related data with `.Include()`
-- Using DTOs to control exactly what an API accepts and returns
-- Connecting to Azure SQL Database and managing firewall rules
-- Keeping secrets out of source control with User Secrets
-
----
-
-## Author
-
-**Vamokuhle Khumalo**
-
-- GitHub: [@VamoK](https://github.com/VamoK)
-- LinkedIn: [Vamokuhle Khumalo](https://linkedin.com/in/vamokuhle-khumalo-4a2004259)
+- Building a query once and executing it once, instead of querying the database twice
+- Modelling one-to-many
