@@ -1,6 +1,6 @@
 # Task Manager API
 
-A secure RESTful API for managing tasks and categories, built with **ASP.NET Core**, **Entity Framework Core**, **Azure SQL Database**, and **JWT authentication**. This project is being developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with per-user data, testing, and deployment.
+A secure, multi-user RESTful API for managing tasks and categories, built with **ASP.NET Core**, **Entity Framework Core**, **Azure SQL Database**, and **JWT authentication**. This project is being developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with testing and deployment.
 
 ![.NET](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?logo=csharp&logoColor=white)
@@ -33,6 +33,7 @@ A secure RESTful API for managing tasks and categories, built with **ASP.NET Cor
 ## Features
 
 - **User registration and login** with JWT (JSON Web Token) authentication
+- **Per-user data isolation**: every task belongs to the user who created it, and users can only read, update, or delete their own tasks
 - **Secure password storage**: passwords are salted and hashed, never stored in plain text
 - Protected endpoints: tasks and categories require a valid token (`401 Unauthorized` without one)
 - Full CRUD operations for **tasks** and **categories**
@@ -78,17 +79,18 @@ Client (Postman)
  Middleware    ← Authentication: reads the JWT and works out who is calling
       │
       ▼
- Controllers   ← HTTP only: read the request, call a service, choose the status code
-      │
+ Controllers   ← HTTP only: read the request and the user ID from the token,
+      │           call a service, choose the status code
       ▼
-  Services     ← Business logic: validation rules, password hashing, token creation, mapping to DTOs
-      │
+  Services     ← Business logic: ownership rules, validation, password hashing,
+      │           token creation, mapping to DTOs
       ▼
  AppDbContext  ← Data access: Entity Framework Core talking to Azure SQL
 ```
 
 - **Controllers** never touch the database. They depend on service interfaces (`ITaskService`, `ICategoryService`, `IAuthService`).
 - **Services** know nothing about HTTP. They report outcomes through return values (`null`, `bool`, or a `TaskResult`), and the controller turns those into `200`, `400`, `401`, `404`, or `409`.
+- Task services receive the **current user's ID** on every call and filter every query by it, so the ownership rule cannot be forgotten in a single endpoint.
 - Services are registered with `AddScoped`, so one instance is created per request, matching the lifetime of the `DbContext`.
 - Because controllers depend on interfaces, services can be replaced with fakes in unit tests.
 
@@ -167,7 +169,11 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=tcp:<your-
 dotnet user-secrets set "Jwt:Key" "<a long random string of at least 32 characters>"
 ```
 
-Replace the placeholders with your own values. You can copy the connection string from the **Connection strings** page of your database in the Azure portal.
+Replace the placeholders with your own values. You can copy the connection string from the **Connection strings** page of your database in the Azure portal. The JWT key must be at least 32 characters long (256 bits) for the HS256 algorithm. A quick way to generate one in PowerShell:
+
+```powershell
+[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(64))
+```
 
 The non-secret JWT settings live in `appsettings.json`:
 
@@ -201,23 +207,25 @@ The API uses **JWT bearer authentication**.
 
 **How passwords are handled:** passwords are hashed with ASP.NET Core's `PasswordHasher` (salted, one-way) before being saved. The original password is never stored. Emails are stored in lowercase, a unique database index prevents duplicate accounts, and login returns the same error for a wrong email or a wrong password so the API does not reveal which emails are registered.
 
+**How task ownership works:** the token contains the user's ID. When a request arrives, the controller reads that ID from the token and passes it to the service, which only ever queries tasks owned by that user. The owner is never taken from the request body, so a client cannot create tasks on someone else's behalf. If a user asks for a task that belongs to someone else, the API returns `404 Not Found`, the same as for a task that does not exist, so it never reveals that another user's task ID exists.
+
 ---
 
 ## Data Model
 
 ```
-Category (1) ────────< (many) TaskItem
-
-User (accounts for logging in)
+User (1) ────────< (many) TaskItem >──────── (many) Category (1)
 ```
 
 | Entity | Fields |
 | --- | --- |
-| **TaskItem** | `Id`, `Title` (required, max 100), `Description`, `IsCompleted`, `CreatedAt`, `CategoryId` (optional) |
+| **TaskItem** | `Id`, `Title` (required, max 100), `Description`, `IsCompleted`, `CreatedAt`, `CategoryId` (optional), `UserId` (owner) |
 | **Category** | `Id`, `Name` (required, max 50) |
 | **User** | `Id`, `Email` (required, unique), `PasswordHash`, `CreatedAt` |
 
-Deleting a category does not delete its tasks. Their `CategoryId` is set to `null`.
+- Deleting a category does not delete its tasks. Their `CategoryId` is set to `null`.
+- Deleting a user deletes that user's tasks.
+- Categories are currently shared between all users. Making them per-user is on the roadmap.
 
 ---
 
@@ -232,19 +240,21 @@ Base route: `/api/auth`
 | `POST` | `/api/auth/register` | Create an account and receive a token | `200 OK`, `400 Bad Request`, `409 Conflict` |
 | `POST` | `/api/auth/login` | Log in and receive a token | `200 OK`, `401 Unauthorized` |
 
-### Tasks (requires a token)
+### Tasks (requires a token, returns only the caller's own tasks)
 
 Base route: `/api/tasks`
 
 | Method | Endpoint | Description | Responses |
 | --- | --- | --- | --- |
-| `GET` | `/api/tasks` | Get all tasks (includes category name) | `200 OK`, `401 Unauthorized` |
-| `GET` | `/api/tasks?completed=true` | Get tasks filtered by completion status (`true` or `false`) | `200 OK`, `401 Unauthorized` |
-| `GET` | `/api/tasks/{id}` | Get a single task by ID | `200 OK`, `401 Unauthorized`, `404 Not Found` |
-| `POST` | `/api/tasks` | Create a new task | `201 Created`, `400 Bad Request`, `401 Unauthorized` |
+| `GET` | `/api/tasks` | Get all of your tasks (includes category name) | `200 OK`, `401 Unauthorized` |
+| `GET` | `/api/tasks?completed=true` | Get your tasks filtered by completion status (`true` or `false`) | `200 OK`, `401 Unauthorized` |
+| `GET` | `/api/tasks/{id}` | Get one of your tasks by ID | `200 OK`, `401 Unauthorized`, `404 Not Found` |
+| `POST` | `/api/tasks` | Create a new task owned by you | `201 Created`, `400 Bad Request`, `401 Unauthorized` |
 | `PUT` | `/api/tasks/{id}` | Update a task's title, description, and category | `200 OK`, `400 Bad Request`, `401 Unauthorized`, `404 Not Found` |
 | `PATCH` | `/api/tasks/{id}?completed=true` | Set a task's completion status | `200 OK`, `401 Unauthorized`, `404 Not Found` |
 | `DELETE` | `/api/tasks/{id}` | Delete a task | `204 No Content`, `401 Unauthorized`, `404 Not Found` |
+
+A `404 Not Found` is returned both when a task does not exist and when it belongs to another user.
 
 ### Categories (requires a token)
 
@@ -377,7 +387,7 @@ Content-Type: application/json
 }
 ```
 
-Fields such as `id`, `isCompleted`, and `createdAt` cannot be set by the client. They are controlled by the API.
+Fields such as `id`, `isCompleted`, `createdAt`, and the task's owner cannot be set by the client. They are controlled by the API.
 
 ### Filter tasks by status
 
@@ -468,6 +478,23 @@ Authorization: Bearer <token>
 
 **Response** `204 No Content`
 
+### Another user's task
+
+If user B requests, updates, or deletes a task that belongs to user A, the API behaves as if the task does not exist.
+
+**Request** (as user B)
+
+```http
+GET /api/tasks/1
+Authorization: Bearer <user-B-token>
+```
+
+**Response** `404 Not Found`
+
+```
+Task not found. Please verify the task ID and search again
+```
+
 ### Category does not exist
 
 **Request**
@@ -487,21 +514,6 @@ Content-Type: application/json
 
 ```
 Category does not exist
-```
-
-### Task not found
-
-**Request**
-
-```http
-GET /api/tasks/99
-Authorization: Bearer <token>
-```
-
-**Response** `404 Not Found`
-
-```
-Task not found. Please verify the task ID and search again
 ```
 
 ### Validation error
@@ -539,7 +551,18 @@ A ready-made Postman collection is included in the `postman/` folder.
 
 1. Import `postman/TaskManagerAPI.postman_collection.json` into Postman.
 2. Set the `baseUrl` collection variable to the address shown in your terminal when the app runs (for example `https://localhost:7103`).
-3. Run **Register** or **Login** first. The collection stores the returned token in a `token` variable, and the other requests use it automatically.
+3. Run **Register** or **Login** first. The collection stores the returned token in a `token` variable, and the other requests use it automatically as a Bearer token.
+
+To test task ownership, register two users and save each token in its own variable. Then confirm that the second user cannot see or change the first user's tasks.
+
+**Regenerating the collection:** the API publishes an OpenAPI description in Development mode. With the app running, the collection can be rebuilt with:
+
+```powershell
+Invoke-WebRequest http://localhost:5235/openapi/v1.json -OutFile postman/openapi.json
+npx --yes openapi-to-postmanv2 -s postman/openapi.json -o postman/TaskManagerAPI.postman_collection.json -p
+```
+
+Use the HTTP port shown in your terminal. Clear any saved token values before committing the collection.
 
 ---
 
@@ -554,8 +577,8 @@ TaskManagerAPI/
 ├── Services/
 │   ├── IAuthService.cs           # Authentication service contract
 │   ├── AuthService.cs            # Registration, login, password hashing, JWT creation
-│   ├── ITaskService.cs           # Task service contract
-│   ├── TaskService.cs            # Task business logic and data access
+│   ├── ITaskService.cs           # Task service contract (every method takes the user ID)
+│   ├── TaskService.cs            # Task business logic, ownership checks, data access
 │   ├── TaskResult.cs             # Result type reporting success or the kind of failure
 │   ├── ICategoryService.cs       # Category service contract
 │   └── CategoryService.cs        # Category business logic and data access
@@ -566,7 +589,7 @@ TaskManagerAPI/
 │   └── AuthDtos.cs               # Register, login, and token response DTOs
 ├── Migrations/                   # EF Core migration history
 ├── Models/
-│   ├── TaskItem.cs               # Task entity with validation rules
+│   ├── TaskItem.cs               # Task entity with validation rules and owner
 │   ├── Category.cs               # Category entity
 │   └── User.cs                   # User entity (email and password hash)
 ├── postman/                      # Postman collection
@@ -591,7 +614,8 @@ TaskManagerAPI/
 - [x] DTOs for requests and responses
 - [x] Service layer (business logic separated from controllers)
 - [x] User registration and login with JWT authentication
-- [ ] Users only see their own tasks
+- [x] Users only see their own tasks
+- [ ] Per-user categories
 - [ ] Pagination and sorting
 - [ ] Global error handling and structured logging (Serilog)
 - [ ] Unit tests with xUnit
@@ -621,7 +645,11 @@ This project is part of my journey to becoming a full backend developer. Key con
 - Using DTOs to control exactly what an API accepts and returns
 - Authentication vs authorization, and why middleware order matters (`UseAuthentication` before `UseAuthorization`)
 - Hashing passwords instead of storing them, and why a JWT is signed but not encrypted
+- Why the JWT signing key must be long enough for the algorithm (256 bits for HS256)
 - Protecting endpoints with `[Authorize]` and JWT bearer tokens
+- Reading the caller's identity from token claims instead of trusting the request body
+- Enforcing data ownership in every query, and returning `404` instead of `403` so IDs are not leaked
+- Testing authorization with two separate accounts
 - Connecting to Azure SQL Database and managing firewall rules
 - Keeping secrets out of source control with User Secrets
 
