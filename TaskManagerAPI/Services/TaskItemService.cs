@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using TaskManagerAPI.Data;
 using TaskManagerAPI.Dtos;
 using TaskManagerAPI.Models;
@@ -22,7 +23,8 @@ namespace TaskManagerAPI.Services
             IsCompleted = t.IsCompleted,
             CreatedAt = t.CreatedAt,
             CategoryId = t.CategoryId,
-            CategoryName = t.Category?.Name
+            CategoryName = t.Category?.Name,
+            
         };
 
         public async Task<IEnumerable<TaskResponseDto>> GetAllAsync(int userId, bool? completed)

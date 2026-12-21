@@ -10,6 +10,9 @@ namespace TaskManagerAPI.Models
         public string Name { get; set; } = string.Empty;
 
         //One-to-many relationship with TaskItem
-        public List<TaskItem> Tasks { get; set; } = new(); 
+        public List<TaskItem> Tasks { get; set; } = new();
+
+        public int UserId { get; set; }
+        public User? User { get; set; }
     }
 }

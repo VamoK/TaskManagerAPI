@@ -4,10 +4,10 @@ namespace TaskManagerAPI.Services
 {
     public interface ICategoryService
     {
-        Task<IEnumerable<CategoryDto>> GetAllAsync();
-        Task<CategoryDto> GetByIdAsync(int id);
-        Task<CategoryDto> CreateAsync(CategoryDto dto);
-        Task<CategoryDto> UpdateAsync(int id, CategoryDto dto);
-        Task<bool> DeleteAsync(int id);
+        Task<IEnumerable<CategoryDto>> GetAllAsync(int userId);
+        Task<CategoryDto?> GetByIdAsync(int userId, int id);
+        Task<CategoryDto> CreateAsync(int userId, CategoryDto dto);
+        Task<CategoryDto?> UpdateAsync(int userId, int id, CategoryDto dto);
+        Task<bool> DeleteAsync(int userId, int id);
     }
 }

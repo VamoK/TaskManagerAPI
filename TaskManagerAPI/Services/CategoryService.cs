@@ -7,7 +7,6 @@ namespace TaskManagerAPI.Services
 {
     public class CategoryService : ICategoryService
     {
-
         private readonly AppDbContext _db;
 
         public CategoryService(AppDbContext db)
@@ -15,56 +14,59 @@ namespace TaskManagerAPI.Services
             _db = db;
         }
 
-        public async Task<CategoryDto> CreateAsync(CategoryDto dto)
+        private static CategoryDto ToDto(Category c) => new() { Id = c.Id, Name = c.Name };
+
+        public async Task<IEnumerable<CategoryDto>> GetAllAsync(int userId)
         {
-            var category = new Category { Name = dto.Name };
+            return await _db.Categories
+                .Where(c => c.UserId == userId)
+                .Select(c => new CategoryDto { Id = c.Id, Name = c.Name })
+                .ToListAsync();
+        }
+
+        public async Task<CategoryDto?> GetByIdAsync(int userId, int id)
+        {
+            var category = await _db.Categories
+                .FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
+
+            return category == null ? null : ToDto(category);
+        }
+
+        public async Task<CategoryDto> CreateAsync(int userId, CategoryDto dto)
+        {
+            // The owner comes from the token, never from the request body
+            var category = new Category { Name = dto.Name, UserId = userId };
 
             _db.Categories.Add(category);
-
             await _db.SaveChangesAsync();
 
-            return new CategoryDto { Id = category.Id, Name = category.Name };
+            return ToDto(category);
         }
 
-        public async Task<bool> DeleteAsync(int id)
+        public async Task<CategoryDto?> UpdateAsync(int userId, int id, CategoryDto dto)
         {
-            var del = await _db.Categories.FindAsync(id);
-
-            if(del == null)
-            {
-                return false;
-            }
-
-            _db.Categories.Remove(del);
-            await _db.SaveChangesAsync();
-            return true;
-        }
-
-        public async Task<IEnumerable<CategoryDto>> GetAllAsync()
-        {
-            return await _db.Categories.Select(c => new CategoryDto { Id = c.Id, Name = c.Name }).ToListAsync();
-        }
-
-        public async Task<CategoryDto> GetByIdAsync(int id)
-        {
-            var category = await _db.Categories.FindAsync(id);
-
-            if (category == null) return null;
-
-            return new CategoryDto { Id = category.Id, Name = category.Name };
-        }
-
-        public async Task<CategoryDto> UpdateAsync(int id, CategoryDto dto)
-        {
-            var category = await _db.Categories.FindAsync(id);
+            var category = await _db.Categories
+                .FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
 
             if (category == null) return null;
 
             category.Name = dto.Name;
-
             await _db.SaveChangesAsync();
 
-            return new CategoryDto { Id = category.Id, Name = category.Name };
+            return ToDto(category);
+        }
+
+        public async Task<bool> DeleteAsync(int userId, int id)
+        {
+            var category = await _db.Categories
+                .FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
+
+            if (category == null) return false;
+
+            _db.Categories.Remove(category);
+            await _db.SaveChangesAsync();
+
+            return true;
         }
     }
 }

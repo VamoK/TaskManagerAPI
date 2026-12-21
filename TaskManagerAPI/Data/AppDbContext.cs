@@ -29,6 +29,13 @@ namespace TaskManagerAPI.Data
                 .WithMany()
                 .HasForeignKey(t => t.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            //Each Category belongs to one user
+            modelBuilder.Entity<Category>()
+                    .HasOne(u => u.User)
+                    .WithMany()
+                    .HasForeignKey(u => u.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }
