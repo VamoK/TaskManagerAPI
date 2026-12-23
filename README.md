@@ -33,11 +33,12 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 ## Features
 
 - **User registration and login** with JWT (JSON Web Token) authentication
-- **Per-user data isolation**: every task belongs to the user who created it, and users can only read, update, or delete their own tasks
+- **Per-user data isolation**: every task and every category belongs to the user who created it, and users can only read, update, or delete their own
 - **Secure password storage**: passwords are salted and hashed, never stored in plain text
 - Protected endpoints: tasks and categories require a valid token (`401 Unauthorized` without one)
 - Full CRUD operations for **tasks** and **categories**
-- One-to-many relationship: a category has many tasks, and a task can optionally belong to one category
+- One-to-many relationship: a category has many tasks, and a task can optionally belong to one of its owner's categories
+- A task can only be assigned to a category owned by the same user
 - **Service layer** that keeps business logic out of the controllers, with interfaces registered through dependency injection
 - Persistent storage in **Azure SQL Database** using Entity Framework Core
 - Database schema managed through EF Core migrations
@@ -46,7 +47,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 - Filter tasks by completion status using a query string
 - Mark a task as completed or not completed with a single PATCH request
 - Input validation with Data Annotations (a missing or empty title returns `400 Bad Request`)
-- Referential checks: assigning a task to a category that does not exist returns `400 Bad Request`
+- Referential checks: assigning a task to a category that does not exist (or belongs to someone else) returns `400 Bad Request`
 - Deleting a category keeps its tasks (their category is set to `null`)
 - Correct HTTP status codes, including `201 Created`, `204 No Content`, `401 Unauthorized`, and `409 Conflict`
 - Secrets (database password and JWT signing key) kept out of source control with .NET User Secrets
@@ -90,7 +91,7 @@ Client (Postman)
 
 - **Controllers** never touch the database. They depend on service interfaces (`ITaskService`, `ICategoryService`, `IAuthService`).
 - **Services** know nothing about HTTP. They report outcomes through return values (`null`, `bool`, or a `TaskResult`), and the controller turns those into `200`, `400`, `401`, `404`, or `409`.
-- Task services receive the **current user's ID** on every call and filter every query by it, so the ownership rule cannot be forgotten in a single endpoint.
+- Task and category services receive the **current user's ID** on every call and filter every query by it, so the ownership rule cannot be forgotten in a single endpoint.
 - Services are registered with `AddScoped`, so one instance is created per request, matching the lifetime of the `DbContext`.
 - Because controllers depend on interfaces, services can be replaced with fakes in unit tests.
 
@@ -207,25 +208,28 @@ The API uses **JWT bearer authentication**.
 
 **How passwords are handled:** passwords are hashed with ASP.NET Core's `PasswordHasher` (salted, one-way) before being saved. The original password is never stored. Emails are stored in lowercase, a unique database index prevents duplicate accounts, and login returns the same error for a wrong email or a wrong password so the API does not reveal which emails are registered.
 
-**How task ownership works:** the token contains the user's ID. When a request arrives, the controller reads that ID from the token and passes it to the service, which only ever queries tasks owned by that user. The owner is never taken from the request body, so a client cannot create tasks on someone else's behalf. If a user asks for a task that belongs to someone else, the API returns `404 Not Found`, the same as for a task that does not exist, so it never reveals that another user's task ID exists.
+**How ownership works:** the token contains the user's ID. When a request arrives, the controller reads that ID from the token and passes it to the service, which only ever queries tasks and categories owned by that user. The owner is never taken from the request body, so a client cannot create data on someone else's behalf. If a user asks for a task or category that belongs to someone else, the API returns `404 Not Found`, the same as for one that does not exist, so it never reveals that another user's IDs exist. Tasks can only be assigned to categories owned by the same user.
 
 ---
 
 ## Data Model
 
 ```
-User (1) ────────< (many) TaskItem >──────── (many) Category (1)
+User (1) ────────< (many) Category (1) ────────< (many) TaskItem
+  │                                                         ▲
+  └─────────────────────────────────────────────────────────┘
+                     (a user also owns each task directly)
 ```
 
 | Entity | Fields |
 | --- | --- |
 | **TaskItem** | `Id`, `Title` (required, max 100), `Description`, `IsCompleted`, `CreatedAt`, `CategoryId` (optional), `UserId` (owner) |
-| **Category** | `Id`, `Name` (required, max 50) |
+| **Category** | `Id`, `Name` (required, max 50), `UserId` (owner) |
 | **User** | `Id`, `Email` (required, unique), `PasswordHash`, `CreatedAt` |
 
 - Deleting a category does not delete its tasks. Their `CategoryId` is set to `null`.
 - Deleting a user deletes that user's tasks.
-- Categories are currently shared between all users. Making them per-user is on the roadmap.
+- A user cannot be deleted while they still own categories (delete behaviour is `Restrict`). This also avoids SQL Server's "multiple cascade paths" restriction. There is no delete-user endpoint yet.
 
 ---
 
@@ -254,19 +258,21 @@ Base route: `/api/tasks`
 | `PATCH` | `/api/tasks/{id}?completed=true` | Set a task's completion status | `200 OK`, `401 Unauthorized`, `404 Not Found` |
 | `DELETE` | `/api/tasks/{id}` | Delete a task | `204 No Content`, `401 Unauthorized`, `404 Not Found` |
 
-A `404 Not Found` is returned both when a task does not exist and when it belongs to another user.
+A `404 Not Found` is returned both when a task does not exist and when it belongs to another user. A `400 Bad Request` is returned if `categoryId` refers to a category that does not exist or is not yours.
 
-### Categories (requires a token)
+### Categories (requires a token, returns only the caller's own categories)
 
 Base route: `/api/categories`
 
 | Method | Endpoint | Description | Responses |
 | --- | --- | --- | --- |
-| `GET` | `/api/categories` | Get all categories | `200 OK`, `401 Unauthorized` |
-| `GET` | `/api/categories/{id}` | Get a single category by ID | `200 OK`, `401 Unauthorized`, `404 Not Found` |
-| `POST` | `/api/categories` | Create a new category | `201 Created`, `400 Bad Request`, `401 Unauthorized` |
+| `GET` | `/api/categories` | Get all of your categories | `200 OK`, `401 Unauthorized` |
+| `GET` | `/api/categories/{id}` | Get one of your categories by ID | `200 OK`, `401 Unauthorized`, `404 Not Found` |
+| `POST` | `/api/categories` | Create a new category owned by you | `201 Created`, `400 Bad Request`, `401 Unauthorized` |
 | `PUT` | `/api/categories/{id}` | Rename a category | `200 OK`, `400 Bad Request`, `401 Unauthorized`, `404 Not Found` |
 | `DELETE` | `/api/categories/{id}` | Delete a category (its tasks are kept) | `204 No Content`, `401 Unauthorized`, `404 Not Found` |
+
+A `404 Not Found` is returned both when a category does not exist and when it belongs to another user.
 
 ---
 
@@ -387,7 +393,7 @@ Content-Type: application/json
 }
 ```
 
-Fields such as `id`, `isCompleted`, `createdAt`, and the task's owner cannot be set by the client. They are controlled by the API.
+Fields such as `id`, `isCompleted`, `createdAt`, and the owner cannot be set by the client. They are controlled by the API.
 
 ### Filter tasks by status
 
@@ -478,9 +484,9 @@ Authorization: Bearer <token>
 
 **Response** `204 No Content`
 
-### Another user's task
+### Another user's task or category
 
-If user B requests, updates, or deletes a task that belongs to user A, the API behaves as if the task does not exist.
+If user B requests, updates, or deletes a task or category that belongs to user A, the API behaves as if it does not exist.
 
 **Request** (as user B)
 
@@ -495,7 +501,9 @@ Authorization: Bearer <user-B-token>
 Task not found. Please verify the task ID and search again
 ```
 
-### Category does not exist
+The same applies to `/api/categories/{id}`, which returns `Category not found`.
+
+### Category does not exist (or belongs to someone else)
 
 **Request**
 
@@ -553,7 +561,7 @@ A ready-made Postman collection is included in the `postman/` folder.
 2. Set the `baseUrl` collection variable to the address shown in your terminal when the app runs (for example `https://localhost:7103`).
 3. Run **Register** or **Login** first. The collection stores the returned token in a `token` variable, and the other requests use it automatically as a Bearer token.
 
-To test task ownership, register two users and save each token in its own variable. Then confirm that the second user cannot see or change the first user's tasks.
+To test ownership, register two users and save each token in its own variable. Then confirm that the second user cannot see, change, or delete the first user's tasks and categories, and cannot assign a task to the first user's category.
 
 **Regenerating the collection:** the API publishes an OpenAPI description in Development mode. With the app running, the collection can be rebuilt with:
 
@@ -580,8 +588,8 @@ TaskManagerAPI/
 │   ├── ITaskService.cs           # Task service contract (every method takes the user ID)
 │   ├── TaskService.cs            # Task business logic, ownership checks, data access
 │   ├── TaskResult.cs             # Result type reporting success or the kind of failure
-│   ├── ICategoryService.cs       # Category service contract
-│   └── CategoryService.cs        # Category business logic and data access
+│   ├── ICategoryService.cs       # Category service contract (every method takes the user ID)
+│   └── CategoryService.cs        # Category business logic, ownership checks, data access
 ├── Data/
 │   └── AppDbContext.cs           # EF Core database context and relationships
 ├── Dtos/
@@ -590,7 +598,7 @@ TaskManagerAPI/
 ├── Migrations/                   # EF Core migration history
 ├── Models/
 │   ├── TaskItem.cs               # Task entity with validation rules and owner
-│   ├── Category.cs               # Category entity
+│   ├── Category.cs               # Category entity with owner
 │   └── User.cs                   # User entity (email and password hash)
 ├── postman/                      # Postman collection
 ├── Properties/
@@ -615,7 +623,7 @@ TaskManagerAPI/
 - [x] Service layer (business logic separated from controllers)
 - [x] User registration and login with JWT authentication
 - [x] Users only see their own tasks
-- [ ] Per-user categories
+- [x] Per-user categories
 - [ ] Pagination and sorting
 - [ ] Global error handling and structured logging (Serilog)
 - [ ] Unit tests with xUnit
@@ -641,7 +649,8 @@ This project is part of my journey to becoming a full backend developer. Key con
 - Entity Framework Core: `DbContext`, `DbSet`, migrations, and `SaveChangesAsync()`
 - Building a query once and executing it once, instead of querying the database twice
 - Modelling one-to-many relationships and configuring delete behaviour
-- Loading related data with `.Include()`
+- Avoiding SQL Server's "multiple cascade paths" error with `DeleteBehavior.Restrict`
+- Loading related data with `.Include()`, and not loading data that is never used
 - Using DTOs to control exactly what an API accepts and returns
 - Authentication vs authorization, and why middleware order matters (`UseAuthentication` before `UseAuthorization`)
 - Hashing passwords instead of storing them, and why a JWT is signed but not encrypted
@@ -649,6 +658,7 @@ This project is part of my journey to becoming a full backend developer. Key con
 - Protecting endpoints with `[Authorize]` and JWT bearer tokens
 - Reading the caller's identity from token claims instead of trusting the request body
 - Enforcing data ownership in every query, and returning `404` instead of `403` so IDs are not leaked
+- Making sure related data (a task's category) is owned by the same user
 - Testing authorization with two separate accounts
 - Connecting to Azure SQL Database and managing firewall rules
 - Keeping secrets out of source control with User Secrets
