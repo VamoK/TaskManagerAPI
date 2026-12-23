@@ -16,12 +16,42 @@ namespace TaskManagerAPI.Services
 
         private static CategoryDto ToDto(Category c) => new() { Id = c.Id, Name = c.Name, userId = c.UserId };
 
-        public async Task<IEnumerable<CategoryDto>> GetAllAsync(int userId)
+        public async Task<PagedResult<CategoryDto>> GetAllAsync(int userId, CategoryQueryParameter param)
         {
-            return await _db.Categories
-                .Where(c => c.UserId == userId)
-                .Select(c => new CategoryDto { Id = c.Id, Name = c.Name, userId = c.UserId })
+            IQueryable<Category> query = _db.Categories.Where(c => c.UserId == userId);
+
+            if(param.Search != null)
+            {
+                var term = param.Search;
+
+                query = query.Where(c => c.Name.Contains(term));
+            }
+
+            // Count BEFORE paging, so the client knows the total number of matches
+            var totalCount = await query.CountAsync();
+
+            // Sorting uses a fixed list of allowed fields. Never sort by a raw string from the client
+            bool desc = string.Equals(param.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
+
+            IOrderedQueryable<Category> ordered = param.SortBy?.ToLowerInvariant() switch
+            {
+                "Name" => desc ? query.OrderByDescending(c => c.Name) : query.OrderBy(c => c.Name)
+            };
+
+            // Tie-breaker: without it, categories with equal values can swap places between pages
+            var categories = await ordered
+                .ThenBy(c => c.Id)
+                .Skip((param.Page - 1) * param.PageSize)
+                .Take(param.PageSize)
                 .ToListAsync();
+
+            return new PagedResult<CategoryDto>
+            {
+                Items = categories.Select(ToDto),
+                Page = param.Page,
+                PageSize = param.PageSize,
+                TotalCount = totalCount
+            };
         }
 
         public async Task<CategoryDto?> GetByIdAsync(int userId, int id)
