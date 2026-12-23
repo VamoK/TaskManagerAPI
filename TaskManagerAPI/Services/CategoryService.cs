@@ -14,13 +14,13 @@ namespace TaskManagerAPI.Services
             _db = db;
         }
 
-        private static CategoryDto ToDto(Category c) => new() { Id = c.Id, Name = c.Name };
+        private static CategoryDto ToDto(Category c) => new() { Id = c.Id, Name = c.Name, userId = c.UserId };
 
         public async Task<IEnumerable<CategoryDto>> GetAllAsync(int userId)
         {
             return await _db.Categories
                 .Where(c => c.UserId == userId)
-                .Select(c => new CategoryDto { Id = c.Id, Name = c.Name })
+                .Select(c => new CategoryDto { Id = c.Id, Name = c.Name, userId = c.UserId })
                 .ToListAsync();
         }
 

@@ -33,9 +33,9 @@ namespace TaskManagerAPI.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<TaskResponseDto>>> GetAllTasks([FromQuery] bool? completed)
+        public async Task<ActionResult<PagedResult<TaskResponseDto>>> GetAllTasks([FromQuery] TaskQueryParameters query)
         {
-            return Ok(await _taskService.GetAllAsync(CurrentUserId, completed));
+            return Ok(await _taskService.GetAllAsync(CurrentUserId, query));
         }
 
         [HttpGet("{id}")]

@@ -39,6 +39,13 @@ namespace TaskManagerAPI.Services
                 query = query.Where(t => t.IsCompleted == q.Completed.Value);
             }
 
+            if(q.Search != null)
+            {
+                var term = q.Search;
+
+                query = query.Where(t => t.Title.Contains(term) || (t.Description != null && t.Description.Contains(term)));
+            }
+
             // Count BEFORE paging, so the client knows the total number of matches
             var totalCount = await query.CountAsync();
 

@@ -4,7 +4,7 @@ namespace TaskManagerAPI.Services
 {
     public interface ICategoryService
     {
-        Task<IEnumerable<CategoryDto>> GetAllAsync(int userId);
+        Task<PagedResult<CategoryDto>> GetAllAsync(int userId, CategoryQueryParameter param);
         Task<CategoryDto?> GetByIdAsync(int userId, int id);
         Task<CategoryDto> CreateAsync(int userId, CategoryDto dto);
         Task<CategoryDto?> UpdateAsync(int userId, int id, CategoryDto dto);

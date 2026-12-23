@@ -36,6 +36,8 @@ namespace TaskManagerAPI.Data
                     .WithMany()
                     .HasForeignKey(u => u.UserId)
                     .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<TaskItem>().HasIndex(t => new { t.UserId, t.CreatedAt });
         }
     }
 }
