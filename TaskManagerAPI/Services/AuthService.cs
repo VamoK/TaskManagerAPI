@@ -16,8 +16,18 @@ namespace TaskManagerAPI.Services
     public class AuthService : IAuthService
     {
         private readonly AppDbContext _db;
+        private readonly ILogger<AuthService> _logger;
         private readonly IPasswordHasher<User> _hasher;   // ASP.NET Core's built-in salted password hasher
         private readonly IConfiguration _config;          // Reads the Jwt settings (key, issuer, audience, expiry)
+
+        public AuthService(AppDbContext db, IPasswordHasher<User> hasher,
+                   IConfiguration config, ILogger<AuthService> logger)
+        {
+            _db = db;
+            _hasher = hasher;
+            _config = config;
+            _logger = logger;
+        }
 
         public AuthService(AppDbContext db, IPasswordHasher<User> hasher, IConfiguration config)
         {
@@ -34,7 +44,11 @@ namespace TaskManagerAPI.Services
 
             // Reject the registration if the email is already taken
             if (await _db.Users.AnyAsync(u => u.Email == email))
+            {
+                _logger.LogWarning("Registration rejected: email already in use");
                 return null;
+            }
+                
 
             var user = new User { Email = email, CreatedAt = DateTime.UtcNow };
 
@@ -43,7 +57,7 @@ namespace TaskManagerAPI.Services
 
             _db.Users.Add(user);
             await _db.SaveChangesAsync();
-
+            _logger.LogInformation("New user registered with ID {UserId}", user.Id);
             // Log the user in straight away by returning a token
             return CreateToken(user);
         }
@@ -57,12 +71,13 @@ namespace TaskManagerAPI.Services
 
             // Return null for "no such user" AND "wrong password", so an attacker
             // cannot use this API to discover which emails are registered
-            if (user == null) return null;
+            if (user == null) _logger.LogWarning("Failed login attempt for an unknown account"); return null;
 
             // Hash the typed password the same way and compare it with the stored hash
             var result = _hasher.VerifyHashedPassword(user, user.PasswordHash, dto.Password);
-            if (result == PasswordVerificationResult.Failed) return null;
+            if (result == PasswordVerificationResult.Failed) _logger.LogWarning("Failed login attempt for user ID {UserId}", user.Id); return null;
 
+            _logger.LogInformation("User {UserId} logged in", user.Id);
             return CreateToken(user);
         }
 
