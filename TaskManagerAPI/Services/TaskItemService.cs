@@ -27,20 +27,45 @@ namespace TaskManagerAPI.Services
             
         };
 
-        public async Task<IEnumerable<TaskResponseDto>> GetAllAsync(int userId, bool? completed)
+        public async Task<PagedResult<TaskResponseDto>> GetAllAsync(int userId, TaskQueryParameters q)
         {
-            // Start from the user's own tasks only
-            var query = _db.TaskItems
+            // Start from this user's tasks only
+            IQueryable<TaskItem> query = _db.TaskItems
                 .Include(t => t.Category)
                 .Where(t => t.UserId == userId);
 
-            if (completed.HasValue)
+            if (q.Completed.HasValue)
             {
-                query = query.Where(t => t.IsCompleted == completed.Value);
+                query = query.Where(t => t.IsCompleted == q.Completed.Value);
             }
 
-            var tasks = await query.ToListAsync();
-            return tasks.Select(ToDto);
+            // Count BEFORE paging, so the client knows the total number of matches
+            var totalCount = await query.CountAsync();
+
+            // Sorting uses a fixed list of allowed fields. Never sort by a raw string from the client
+            bool desc = string.Equals(q.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
+
+            IOrderedQueryable<TaskItem> ordered = q.SortBy?.ToLowerInvariant() switch
+            {
+                "title" => desc ? query.OrderByDescending(t => t.Title) : query.OrderBy(t => t.Title),
+                "iscompleted" => desc ? query.OrderByDescending(t => t.IsCompleted) : query.OrderBy(t => t.IsCompleted),
+                _ => desc ? query.OrderByDescending(t => t.CreatedAt) : query.OrderBy(t => t.CreatedAt)
+            };
+
+            // Tie-breaker: without it, tasks with equal values can swap places between pages
+            var tasks = await ordered
+                .ThenBy(t => t.Id)
+                .Skip((q.Page - 1) * q.PageSize)
+                .Take(q.PageSize)
+                .ToListAsync();
+
+            return new PagedResult<TaskResponseDto>
+            {
+                Items = tasks.Select(ToDto),
+                Page = q.Page,
+                PageSize = q.PageSize,
+                TotalCount = totalCount
+            };
         }
 
         public async Task<TaskResponseDto?> GetByIdAsync(int userId, int id)

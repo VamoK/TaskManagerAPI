@@ -8,7 +8,7 @@ namespace TaskManagerAPI.Services
     /// </summary>
     public interface ITaskService
     {
-        Task<IEnumerable<TaskResponseDto>> GetAllAsync(int userId, bool? completed);
+        Task<PagedResult<TaskResponseDto>> GetAllAsync(int userId, TaskQueryParameters query);
         Task<TaskResponseDto?> GetByIdAsync(int userId, int id);
         Task<TaskResult> CreateAsync(int userId, TaskRequestDto dto);
         Task<TaskResult> UpdateAsync(int userId, int id, TaskRequestDto dto);
