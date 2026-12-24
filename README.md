@@ -1,6 +1,6 @@
 # Task Manager API
 
-A secure, multi-user RESTful API for managing tasks and categories, built with **ASP.NET Core**, **Entity Framework Core**, **Azure SQL Database**, and **JWT authentication**. This project is being developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with testing and deployment.
+A secure, multi-user RESTful API for managing tasks and categories, built with **ASP.NET Core**, **Entity Framework Core**, **Azure SQL Database**, and **JWT authentication**. This project is being developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with automated tests, containers, and deployment.
 
 ![.NET](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?logo=csharp&logoColor=white)
@@ -8,6 +8,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 ![Azure SQL](https://img.shields.io/badge/Azure%20SQL-0078D4?logo=microsoftazure&logoColor=white)
 ![JWT](https://img.shields.io/badge/Auth-JWT-000000?logo=jsonwebtokens&logoColor=white)
 ![Serilog](https://img.shields.io/badge/Logging-Serilog-3C873A)
+![xUnit](https://img.shields.io/badge/Tests-xUnit-5E2D91)
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
 
 ---
@@ -21,6 +22,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 - [Configuration](#configuration)
 - [Authentication](#authentication)
 - [Error Handling and Logging](#error-handling-and-logging)
+- [Testing](#testing)
 - [Data Model](#data-model)
 - [API Endpoints](#api-endpoints)
 - [Request and Response Examples](#request-and-response-examples)
@@ -42,6 +44,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 - **Pagination, sorting, and search** on task lists, with a capped page size and a whitelist of sortable fields
 - **Global exception handling**: unexpected errors return a clean `500` response with a trace ID, and the details go to the log
 - **Structured logging with Serilog** to the console and to daily rolling log files
+- **Automated unit tests (xUnit)** that verify the ownership rules against an in-memory SQLite database
 - One-to-many relationship: a category has many tasks, and a task can optionally belong to one of its owner's categories
 - A task can only be assigned to a category owned by the same user
 - **Service layer** that keeps business logic out of the controllers, with interfaces registered through dependency injection
@@ -70,6 +73,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 | Authentication | JWT Bearer tokens, ASP.NET Core `PasswordHasher` |
 | Logging | Serilog (console and rolling file) |
 | Validation | Data Annotations |
+| Unit Testing | xUnit, EF Core with in-memory SQLite |
 | API Testing | Postman |
 | Version Control | Git and GitHub |
 
@@ -102,7 +106,7 @@ Client (Postman)
 - **Services** know nothing about HTTP. They report outcomes through return values (`null`, `bool`, or a `TaskResult`), and the controller turns those into `200`, `400`, `401`, `404`, or `409`.
 - Task and category services receive the **current user's ID** on every call and filter every query by it, so the ownership rule cannot be forgotten in a single endpoint.
 - Services are registered with `AddScoped`, so one instance is created per request, matching the lifetime of the `DbContext`.
-- Because controllers depend on interfaces, services can be replaced with fakes in unit tests.
+- Because the business rules live in services (not controllers), they can be tested directly without a web server.
 
 ---
 
@@ -244,6 +248,46 @@ The full exception is written to the log, so a reported `traceId` can be matched
 - Important events are logged with structured properties, such as registrations, successful logins, and failed login attempts (by user ID, never by password or token).
 - Logs go to the **console** and to **daily rolling files** in `logs/` (the last 14 files are kept). The `logs/` folder is excluded from Git.
 - Log levels and noisy framework overrides are configured in the `Serilog` section of `appsettings.json`.
+
+---
+
+## Testing
+
+The solution contains a separate test project, `TaskManagerAPI.Tests`, built with **xUnit**.
+
+### Run the tests
+
+From the solution folder (the one containing the `.slnx` file):
+
+```bash
+dotnet test
+```
+
+In Visual Studio, open **Test > Test Explorer** and choose **Run All Tests**.
+
+### What is tested
+
+The tests focus on the rules that would do the most damage if they broke, the **ownership rules** in `TaskService`:
+
+- A user cannot **read** another user's task
+- A user cannot **update** another user's task, and the task stays unchanged
+- A user cannot **delete** another user's task, and the task survives
+- A task cannot be created with **another user's category**
+- Listing tasks returns **only the caller's own tasks**
+
+### How the tests work
+
+- Each test gets its own **fresh, empty, in-memory SQLite database** (`TestDb` helper), so tests cannot affect each other and no Azure connection is needed.
+- `DbContext` is deliberately **not mocked**. A mock does not execute the LINQ queries, so it could never catch a missing `UserId` filter. SQLite is a real relational database, so foreign keys and unique indexes are enforced.
+- Every test follows **Arrange, Act, Assert**: set up the data, call the service method, check the outcome.
+
+### A bug the tests found
+
+The first test run failed with a real bug: the category check in `TaskService` only confirmed that a category *existed*, not that it *belonged to the caller*. A user could attach a task to someone else's private category and read its name in the response. Manual Postman testing had not caught it. The check now requires `c.UserId == userId` in both `CreateAsync` and `UpdateAsync`.
+
+### Limits
+
+SQLite is not SQL Server. Some behaviour differs (for example, case-insensitive text search), so these tests prove the application logic rather than every database detail. Integration tests against the real HTTP pipeline are a possible next step.
 
 ---
 
@@ -624,7 +668,7 @@ Content-Type: application/json
 
 ## Postman Collection
 
-A ready-made Postman collection is included in the `postman/` folder at the root of the repository (next to the `.sln` file).
+A ready-made Postman collection is included in the `postman/` folder at the root of the repository (next to the `.slnx` file).
 
 1. Import `postman/TaskManagerAPI.postman_collection.json` into Postman.
 2. Set the `baseUrl` collection variable to the address shown in your terminal when the app runs (for example `https://localhost:7103`).
@@ -639,39 +683,46 @@ Clear any saved token values before committing the collection.
 ## Project Structure
 
 ```
-TaskManagerAPI/
-├── Controllers/
-│   ├── AuthController.cs         # Public register and login endpoints
-│   ├── TasksController.cs        # HTTP endpoints for tasks (requires a token)
-│   └── CategoriesController.cs   # HTTP endpoints for categories (requires a token)
-├── Services/
-│   ├── IAuthService.cs           # Authentication service contract
-│   ├── AuthService.cs            # Registration, login, password hashing, JWT creation
-│   ├── ITaskService.cs           # Task service contract (every method takes the user ID)
-│   ├── TaskService.cs            # Task business logic, ownership, paging, sorting, search
-│   ├── TaskResult.cs             # Result type reporting success or the kind of failure
-│   ├── ICategoryService.cs       # Category service contract (every method takes the user ID)
-│   └── CategoryService.cs        # Category business logic, ownership checks, data access
-├── Middleware/
-│   └── GlobalExceptionHandler.cs # Turns unhandled exceptions into a safe 500 response
-├── Data/
-│   └── AppDbContext.cs           # EF Core database context, relationships, and indexes
-├── Dtos/
-│   ├── TaskRequestDto.cs         # Request/response shapes (task and category DTOs)
-│   ├── AuthDtos.cs               # Register, login, and token response DTOs
-│   ├── PagedResult.cs            # Generic page of results with totals
-│   ├── TaskQueryParameters.cs    # Paging, sorting, filter, and search options for tasks
-│   └── CategoryQueryParameters.cs# Paging and sorting options for categories
-├── Migrations/                   # EF Core migration history
-├── Models/
-│   ├── TaskItem.cs               # Task entity with validation rules and owner
-│   ├── Category.cs               # Category entity with owner
-│   └── User.cs                   # User entity (email and password hash)
-├── Properties/
-│   └── launchSettings.json       # Local run configuration
-├── appsettings.json              # Application configuration (no secrets)
-├── Program.cs                    # Application entry point, service registration, pipeline
-└── TaskManagerAPI.csproj         # Project file
+TaskManagerAPI/                       # Solution folder
+├── TaskManagerAPI/                   # The API project
+│   ├── Controllers/
+│   │   ├── AuthController.cs         # Public register and login endpoints
+│   │   ├── TasksController.cs        # HTTP endpoints for tasks (requires a token)
+│   │   └── CategoriesController.cs   # HTTP endpoints for categories (requires a token)
+│   ├── Services/
+│   │   ├── IAuthService.cs           # Authentication service contract
+│   │   ├── AuthService.cs            # Registration, login, password hashing, JWT creation
+│   │   ├── ITaskService.cs           # Task service contract (every method takes the user ID)
+│   │   ├── TaskService.cs            # Task business logic, ownership, paging, sorting, search
+│   │   ├── TaskResult.cs             # Result type reporting success or the kind of failure
+│   │   ├── ICategoryService.cs       # Category service contract (every method takes the user ID)
+│   │   └── CategoryService.cs        # Category business logic, ownership checks, data access
+│   ├── Middleware/
+│   │   └── GlobalExceptionHandler.cs # Turns unhandled exceptions into a safe 500 response
+│   ├── Data/
+│   │   └── AppDbContext.cs           # EF Core database context, relationships, and indexes
+│   ├── Dtos/
+│   │   ├── TaskRequestDto.cs         # Request/response shapes (task and category DTOs)
+│   │   ├── AuthDtos.cs               # Register, login, and token response DTOs
+│   │   ├── PagedResult.cs            # Generic page of results with totals
+│   │   ├── TaskQueryParameters.cs    # Paging, sorting, filter, and search options for tasks
+│   │   └── CategoryQueryParameters.cs# Paging and sorting options for categories
+│   ├── Migrations/                   # EF Core migration history
+│   ├── Models/
+│   │   ├── TaskItem.cs               # Task entity with validation rules and owner
+│   │   ├── Category.cs               # Category entity with owner
+│   │   └── User.cs                   # User entity (email and password hash)
+│   ├── Properties/
+│   │   └── launchSettings.json       # Local run configuration
+│   ├── appsettings.json              # Application configuration (no secrets)
+│   ├── Program.cs                    # Application entry point, service registration, pipeline
+│   └── TaskManagerAPI.csproj         # Project file
+├── TaskManagerAPI.Tests/             # xUnit test project
+│   ├── TestDb.cs                     # Fresh in-memory SQLite database for each test
+│   └── TaskServiceTests.cs           # Ownership rule tests for TaskService
+├── postman/                          # Postman collection
+├── README.md
+└── TaskManagerAPI.slnx               # Solution file
 ```
 
 ---
@@ -692,7 +743,7 @@ TaskManagerAPI/
 - [x] Per-user categories
 - [x] Pagination, sorting, and search
 - [x] Global error handling and structured logging (Serilog)
-- [ ] Unit tests with xUnit
+- [x] Unit tests with xUnit
 - [ ] Docker support
 - [ ] CI/CD pipeline with GitHub Actions
 - [ ] Cloud deployment (Azure)
@@ -725,13 +776,15 @@ This project is part of my journey to becoming a full backend developer. Key con
 - Reading the caller's identity from token claims instead of trusting the request body
 - Enforcing data ownership in every query, and returning `404` instead of `403` so IDs are not leaked
 - Making sure related data (a task's category) is owned by the same user
-- Testing authorization with two separate accounts
 - Pagination with `Skip` and `Take`, counting before paging, and capping the page size
 - Sorting safely with a whitelist of fields, and using a tie-breaker so pages stay stable
 - Search with `Contains`, and why filters must run before the count
 - Global exception handling with `IExceptionHandler` and `ProblemDetails`, and never leaking internals to clients
 - Structured logging with Serilog, message templates, log levels, and what must never be logged
 - Using logs to diagnose problems (such as failed logins) instead of guessing
+- Unit testing with xUnit: Arrange, Act, Assert, and naming tests by method, condition, and expected result
+- Testing against in-memory SQLite instead of mocking `DbContext`, and why mocks cannot catch a missing query filter
+- Writing tests that found a real security bug, and proving a test works by breaking the code on purpose
 - Connecting to Azure SQL Database and managing firewall rules
 - Keeping secrets out of source control with User Secrets
 
