@@ -71,11 +71,19 @@ namespace TaskManagerAPI.Services
 
             // Return null for "no such user" AND "wrong password", so an attacker
             // cannot use this API to discover which emails are registered
-            if (user == null) _logger.LogWarning("Failed login attempt for an unknown account"); return null;
+            if (user == null)
+            {
+                _logger.LogWarning("Failed login attempt for an unknown account");
+                return null;
+            }
 
             // Hash the typed password the same way and compare it with the stored hash
             var result = _hasher.VerifyHashedPassword(user, user.PasswordHash, dto.Password);
-            if (result == PasswordVerificationResult.Failed) _logger.LogWarning("Failed login attempt for user ID {UserId}", user.Id); return null;
+            if (result == PasswordVerificationResult.Failed)
+            {
+                _logger.LogWarning("Failed login attempt for user ID {UserId}", user.Id);
+                return null;
+            }
 
             _logger.LogInformation("User {UserId} logged in", user.Id);
             return CreateToken(user);

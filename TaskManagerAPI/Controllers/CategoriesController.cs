@@ -22,9 +22,9 @@ namespace TaskManagerAPI.Controllers
         private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<CategoryDto>>> GetAll()
+        public async Task<ActionResult<IEnumerable<CategoryDto>>> GetAll([FromQuery] CategoryQueryParameter query)
         {
-            return Ok(await _categoryService.GetAllAsync(CurrentUserId));
+            return Ok(await _categoryService.GetAllAsync(CurrentUserId, query));
         }
 
         [HttpGet("{id}")]

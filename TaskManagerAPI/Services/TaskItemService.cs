@@ -87,8 +87,9 @@ namespace TaskManagerAPI.Services
 
         public async Task<TaskResult> CreateAsync(int userId, TaskRequestDto dto)
         {
+            // The category must exist AND belong to the caller
             if (dto.CategoryId.HasValue &&
-                !await _db.Categories.AnyAsync(c => c.Id == dto.CategoryId))
+                !await _db.Categories.AnyAsync(c => c.Id == dto.CategoryId && c.UserId == userId))
             {
                 return new TaskResult(null, TaskError.CategoryNotFound);
             }
@@ -117,7 +118,7 @@ namespace TaskManagerAPI.Services
             if (task == null) return new TaskResult(null, TaskError.TaskNotFound);
 
             if (dto.CategoryId.HasValue &&
-                !await _db.Categories.AnyAsync(c => c.Id == dto.CategoryId))
+                !await _db.Categories.AnyAsync(c => c.Id == dto.CategoryId && c.UserId == userId))
             {
                 return new TaskResult(null, TaskError.CategoryNotFound);
             }
