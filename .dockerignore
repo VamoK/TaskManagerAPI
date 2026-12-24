@@ -1,0 +1,44 @@
+# ---------- Secrets and local settings: never copy into an image ----------
+**/.env
+**/.env.*
+**/secrets.json
+**/secrets.dev.yaml
+**/values.dev.yaml
+
+# ---------- Build output and tool folders ----------
+**/bin
+**/obj
+**/.vs
+**/.vscode
+**/.classpath
+**/.project
+**/.settings
+**/.toolstarget
+**/*.*proj.user
+**/*.dbmdl
+**/*.jfm
+**/azds.yaml
+**/charts
+**/node_modules
+**/npm-debug.log
+
+# ---------- Your project's extra folders ----------
+**/logs
+**/postman
+TaskManagerAPI.Tests
+
+# ---------- Docker and Git files ----------
+**/.dockerignore
+**/docker-compose*
+**/Dockerfile*
+**/.git
+**/.gitignore
+!**/.gitignore
+!.git/HEAD
+!.git/config
+!.git/packed-refs
+!.git/refs/heads/**
+
+# ---------- Documentation ----------
+LICENSE
+README.md
