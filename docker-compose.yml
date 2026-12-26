@@ -7,6 +7,6 @@ services:
     ports:
       - "8080:8080"
     environment:
-      ConnectionStrings__DefaultConnection: Server=tcp:axonivy.database.windows.net,1433;Initial Catalog=TaskManagerDB;User ID=Vamokuhle;Password=VKingKhumalo@2418;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;
-      Jwt__Key: K9vR2mX7pL4qT8wN3zB6cH1jF5sD0aYbcvvER
+      ConnectionStrings__DefaultConnection: ${DB_CONNECTION_STRING}
+      Jwt__Key: ${JWT_KEY}
     restart: unless-stopped
