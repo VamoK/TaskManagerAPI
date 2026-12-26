@@ -1,7 +1,8 @@
 # Task Manager API
 
-A secure, multi-user RESTful API for managing tasks and categories, built with **ASP.NET Core**, **Entity Framework Core**, **Azure SQL Database**, and **JWT authentication**. It is containerised with **Docker** and covered by automated tests. This project is being developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with a CI/CD pipeline and cloud deployment.
+A secure, multi-user RESTful API for managing tasks and categories, built with **ASP.NET Core**, **Entity Framework Core**, **Azure SQL Database**, and **JWT authentication**. It is containerised with **Docker**, covered by automated tests, and built and tested automatically with **GitHub Actions**. The project was developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with authentication, automated tests, containers, and a CI pipeline.
 
+![CI](https://github.com/VamoK/TaskManagerAPI/actions/workflows/ci.yml/badge.svg)
 ![.NET](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?logo=csharp&logoColor=white)
 ![EF Core](https://img.shields.io/badge/EF%20Core-512BD4?logo=dotnet&logoColor=white)
@@ -10,7 +11,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 ![Serilog](https://img.shields.io/badge/Logging-Serilog-3C873A)
 ![xUnit](https://img.shields.io/badge/Tests-xUnit-5E2D91)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
-![Status](https://img.shields.io/badge/status-in%20development-orange)
+![Status](https://img.shields.io/badge/status-done-brightgreen)
 
 ---
 
@@ -25,12 +26,13 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 - [Authentication](#authentication)
 - [Error Handling and Logging](#error-handling-and-logging)
 - [Testing](#testing)
+- [Continuous Integration](#continuous-integration)
 - [Data Model](#data-model)
 - [API Endpoints](#api-endpoints)
 - [Request and Response Examples](#request-and-response-examples)
 - [Postman Collection](#postman-collection)
 - [Project Structure](#project-structure)
-- [Roadmap](#roadmap)
+- [Project Milestones](#project-milestones)
 - [What I'm Learning](#what-im-learning)
 - [Author](#author)
 
@@ -44,6 +46,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 - Protected endpoints: tasks and categories require a valid token (`401 Unauthorized` without one)
 - Full CRUD operations for **tasks** and **categories**
 - **Pagination, sorting, and search** on task lists, with a capped page size and a whitelist of sortable fields
+- **Continuous integration with GitHub Actions**: every push and pull request is built and tested on a clean machine, and the Docker image is built only if the tests pass
 - **Docker support**: a multi-stage `Dockerfile` and a `docker-compose.yml` run the API in a container as a non-root user, with secrets supplied through environment variables
 - **Global exception handling**: unexpected errors return a clean `500` response with a trace ID, and the details go to the log
 - **Structured logging with Serilog** to the console and to daily rolling log files
@@ -77,6 +80,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 | Logging | Serilog (console and rolling file) |
 | Validation | Data Annotations |
 | Containers | Docker, Docker Compose |
+| CI | GitHub Actions |
 | Unit Testing | xUnit, EF Core with in-memory SQLite |
 | API Testing | Postman |
 | Version Control | Git and GitHub |
@@ -325,7 +329,7 @@ The full exception is written to the log, so a reported `traceId` can be matched
 
 ## Testing
 
-The solution contains a separate test project, `TaskManagerAPI.Tests`, built with **xUnit**.
+The solution contains a separate test project, `TaskManagerAPI.Tests`, built with **xUnit**. The tests also run automatically on every push through [Continuous Integration](#continuous-integration).
 
 ### Run the tests
 
@@ -360,6 +364,24 @@ The first test run failed with a real bug: the category check in `TaskService` o
 ### Limits
 
 SQLite is not SQL Server. Some behaviour differs (for example, case-insensitive text search), so these tests prove the application logic rather than every database detail.
+
+---
+
+## Continuous Integration
+
+The project uses **GitHub Actions**. The workflow in `.github/workflows/ci.yml` runs on every push and every pull request to `master`, and the badge at the top of this README shows whether `master` is currently passing.
+
+### What the pipeline does
+
+1. **`build-and-test` job:** checks out the code, installs the .NET SDK, restores packages, builds the solution in Release mode, and runs all xUnit tests.
+2. **`docker-image` job:** builds the Docker image from the same `Dockerfile` used locally. It only runs if the first job passed (`needs: build-and-test`), so a failing test stops the pipeline.
+
+### Design notes
+
+- **A clean machine every time.** Each run starts on a fresh Ubuntu runner with nothing installed, so it proves the project builds from the repository alone. Because Linux file names are case-sensitive and Windows ones are not, it also catches mistakes that are invisible on a Windows development machine.
+- **No secrets are needed.** The unit tests use in-memory SQLite, and the Docker build does not need the database connection string, because settings are supplied when a container starts. Nothing sensitive is stored in the workflow or in GitHub.
+- **Least privilege.** The workflow only has read access to the repository contents.
+- **A failing check is visible.** A broken test shows a red cross on the commit or pull request, with the full log in the **Actions** tab.
 
 ---
 
@@ -758,6 +780,9 @@ Clear any saved token values before committing the collection.
 
 ```
 TaskManagerAPI/                       # Solution folder
+├── .github/
+│   └── workflows/
+│       └── ci.yml                    # GitHub Actions: build, test, and build the Docker image
 ├── TaskManagerAPI/                   # The API project
 │   ├── Controllers/
 │   │   ├── AuthController.cs         # Public register and login endpoints
@@ -805,7 +830,7 @@ TaskManagerAPI/                       # Solution folder
 
 ---
 
-## Roadmap
+## Project Milestones
 
 - [x] Full CRUD endpoints for tasks
 - [x] Model validation
@@ -823,8 +848,7 @@ TaskManagerAPI/                       # Solution folder
 - [x] Global error handling and structured logging (Serilog)
 - [x] Unit tests with xUnit
 - [x] Docker support (multi-stage Dockerfile and Docker Compose)
-- [ ] CI/CD pipeline with GitHub Actions (build, test, and build the Docker image on every push)
-- [ ] Cloud deployment (Azure)
+- [x] Continuous integration with GitHub Actions (build, test, and build the Docker image on every push)
 
 ---
 
@@ -870,6 +894,11 @@ This project is part of my journey to becoming a full backend developer. Key con
 - Running as a non-root user, and giving that user a writable folder for log files
 - Running a container with Docker Compose, mapping ports, and reading container logs
 - Setting up Docker Desktop on Windows (WSL 2 and virtualization requirements)
+- Continuous integration: workflows, jobs, runners, and triggers in GitHub Actions
+- Making one job depend on another (`needs`) so a failing test stops the pipeline
+- Why a clean Linux runner finds problems a Windows machine hides, such as file name case sensitivity
+- Keeping CI free of secrets, and giving a workflow the least permissions it needs
+- Reading a workflow's logs and showing build status with a badge
 - Connecting to Azure SQL Database and managing firewall rules
 - Keeping secrets out of source control with User Secrets and a git-ignored `.env` file
 
