@@ -1,6 +1,6 @@
 # Task Manager API
 
-A secure, multi-user RESTful API for managing tasks and categories, built with **ASP.NET Core**, **Entity Framework Core**, **Azure SQL Database**, and **JWT authentication**. It is containerised with **Docker**, covered by automated tests, and built and tested automatically with **GitHub Actions**. This project is being developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with cloud deployment.
+A secure, multi-user RESTful API for managing tasks and categories, built with **ASP.NET Core**, **Entity Framework Core**, **Azure SQL Database**, and **JWT authentication**. It is containerised with **Docker**, covered by automated tests, and built and tested automatically with **GitHub Actions**. The project was developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with authentication, automated tests, containers, and a CI pipeline.
 
 ![CI](https://github.com/VamoK/TaskManagerAPI/actions/workflows/ci.yml/badge.svg)
 ![.NET](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet&logoColor=white)
@@ -11,7 +11,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 ![Serilog](https://img.shields.io/badge/Logging-Serilog-3C873A)
 ![xUnit](https://img.shields.io/badge/Tests-xUnit-5E2D91)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
-![Status](https://img.shields.io/badge/status-in%20development-orange)
+![Status](https://img.shields.io/badge/status-done-brightgreen)
 
 ---
 
@@ -32,7 +32,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 - [Request and Response Examples](#request-and-response-examples)
 - [Postman Collection](#postman-collection)
 - [Project Structure](#project-structure)
-- [Roadmap](#roadmap)
+- [Project Milestones](#project-milestones)
 - [What I'm Learning](#what-im-learning)
 - [Author](#author)
 
@@ -830,7 +830,7 @@ TaskManagerAPI/                       # Solution folder
 
 ---
 
-## Roadmap
+## Project Milestones
 
 - [x] Full CRUD endpoints for tasks
 - [x] Model validation
@@ -849,8 +849,6 @@ TaskManagerAPI/                       # Solution folder
 - [x] Unit tests with xUnit
 - [x] Docker support (multi-stage Dockerfile and Docker Compose)
 - [x] Continuous integration with GitHub Actions (build, test, and build the Docker image on every push)
-- [ ] Cloud deployment to Azure
-- [ ] Continuous deployment from the pipeline
 
 ---
 
