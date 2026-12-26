@@ -11,6 +11,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 ![xUnit](https://img.shields.io/badge/Tests-xUnit-5E2D91)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
+![CI](https://github.com/VamoK/TaskManagerAPI/actions/workflows/ci.yml/badge.svg)
 
 ---
 
