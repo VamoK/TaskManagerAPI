@@ -1,6 +1,6 @@
 # Task Manager API
 
-A secure, multi-user RESTful API for managing tasks and categories, built with **ASP.NET Core**, **Entity Framework Core**, **Azure SQL Database**, and **JWT authentication**. This project is being developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with automated tests, containers, and deployment.
+A secure, multi-user RESTful API for managing tasks and categories, built with **ASP.NET Core**, **Entity Framework Core**, **Azure SQL Database**, and **JWT authentication**. It is containerised with **Docker** and covered by automated tests. This project is being developed in stages, starting with a clean CRUD foundation and growing into a production-style backend with a CI/CD pipeline and cloud deployment.
 
 ![.NET](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet&logoColor=white)
 ![C#](https://img.shields.io/badge/C%23-239120?logo=csharp&logoColor=white)
@@ -9,6 +9,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 ![JWT](https://img.shields.io/badge/Auth-JWT-000000?logo=jsonwebtokens&logoColor=white)
 ![Serilog](https://img.shields.io/badge/Logging-Serilog-3C873A)
 ![xUnit](https://img.shields.io/badge/Tests-xUnit-5E2D91)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
 
 ---
@@ -19,6 +20,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 - [Tech Stack](#tech-stack)
 - [Architecture](#architecture)
 - [Getting Started](#getting-started)
+- [Running with Docker](#running-with-docker)
 - [Configuration](#configuration)
 - [Authentication](#authentication)
 - [Error Handling and Logging](#error-handling-and-logging)
@@ -42,6 +44,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 - Protected endpoints: tasks and categories require a valid token (`401 Unauthorized` without one)
 - Full CRUD operations for **tasks** and **categories**
 - **Pagination, sorting, and search** on task lists, with a capped page size and a whitelist of sortable fields
+- **Docker support**: a multi-stage `Dockerfile` and a `docker-compose.yml` run the API in a container as a non-root user, with secrets supplied through environment variables
 - **Global exception handling**: unexpected errors return a clean `500` response with a trace ID, and the details go to the log
 - **Structured logging with Serilog** to the console and to daily rolling log files
 - **Automated unit tests (xUnit)** that verify the ownership rules against an in-memory SQLite database
@@ -58,7 +61,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 - Referential checks: assigning a task to a category that does not exist (or belongs to someone else) returns `400 Bad Request`
 - Deleting a category keeps its tasks (their category is set to `null`)
 - Correct HTTP status codes, including `201 Created`, `204 No Content`, `401 Unauthorized`, and `409 Conflict`
-- Secrets (database password and JWT signing key) kept out of source control with .NET User Secrets
+- Secrets (database password and JWT signing key) kept out of source control with .NET User Secrets and a git-ignored `.env` file
 
 ---
 
@@ -73,6 +76,7 @@ A secure, multi-user RESTful API for managing tasks and categories, built with *
 | Authentication | JWT Bearer tokens, ASP.NET Core `PasswordHasher` |
 | Logging | Serilog (console and rolling file) |
 | Validation | Data Annotations |
+| Containers | Docker, Docker Compose |
 | Unit Testing | xUnit, EF Core with in-memory SQLite |
 | API Testing | Postman |
 | Version Control | Git and GitHub |
@@ -107,6 +111,7 @@ Client (Postman)
 - Task and category services receive the **current user's ID** on every call and filter every query by it, so the ownership rule cannot be forgotten in a single endpoint.
 - Services are registered with `AddScoped`, so one instance is created per request, matching the lifetime of the `DbContext`.
 - Because the business rules live in services (not controllers), they can be tested directly without a web server.
+- The whole application runs unchanged inside a Docker container.
 
 ---
 
@@ -124,6 +129,7 @@ Client (Postman)
 - An **Azure SQL Database** (the [free offer](https://learn.microsoft.com/azure/azure-sql/database/free-offer) works well for development)
 - A code editor such as [Visual Studio](https://visualstudio.microsoft.com/) or [VS Code](https://code.visualstudio.com/)
 - [Postman](https://www.postman.com/downloads/) for testing the endpoints
+- Optional: [Docker Desktop](https://www.docker.com/products/docker-desktop/) to run the API in a container (see [Running with Docker](#running-with-docker))
 
 ### Installation
 
@@ -166,14 +172,77 @@ Client (Postman)
 
 ---
 
+## Running with Docker
+
+The repository includes a multi-stage `Dockerfile` and a `docker-compose.yml`, so the API can run in a container without installing the .NET SDK on the host. The container still connects to your Azure SQL Database.
+
+### Prerequisites
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running
+- The database tables already created. The container does **not** apply migrations, so run `dotnet ef database update` once from the project folder (see [Installation](#installation))
+
+### Steps
+
+1. **Create your environment file.** From the solution folder (the one containing `docker-compose.yml`):
+
+   ```bash
+   copy .env.example .env
+   ```
+
+   On macOS or Linux, use `cp .env.example .env`.
+
+2. **Fill in `.env`** with your own values:
+
+   ```
+   DB_CONNECTION_STRING=Server=tcp:<your-server>.database.windows.net,1433;Initial Catalog=<your-database>;User ID=<your-login>;Password=<your-password>;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;
+   JWT_KEY=<a long random string of at least 32 characters>
+   ```
+
+   If your password contains a `$`, write it as `$$`. The `.env` file is excluded from Git and from the Docker image.
+
+3. **Build and start the container:**
+
+   ```bash
+   docker compose up --build
+   ```
+
+4. **Call the API** at `http://localhost:8080` (plain HTTP). In Postman, set the `baseUrl` variable to `http://localhost:8080`.
+
+### Useful commands
+
+```bash
+docker compose up -d           # start in the background
+docker compose logs -f api     # follow the application logs
+docker compose down            # stop and remove the container
+docker images                  # list images and their sizes
+```
+
+### How it works
+
+- **Multi-stage build.** The .NET SDK image restores and publishes the app, and only the published output is copied into the much smaller ASP.NET runtime image. Source code and build tools never reach the final image.
+- **Layer caching.** The project file is copied and restored before the rest of the source, so packages are only downloaded again when the `.csproj` changes.
+- **Secrets are not in the image.** .NET User Secrets only load in the Development environment on a developer machine, and the container runs as `Production`. The connection string and JWT key are therefore passed in as environment variables (`ConnectionStrings__DefaultConnection` and `Jwt__Key`, where `__` maps to `:` in .NET configuration) when the container starts.
+- **Non-root user.** The container runs as the unprivileged user provided by the base image, and a writable `logs` folder is created for it.
+- **`.dockerignore`.** Build output, log files, the test project, the Postman collection, and any `.env` or secrets files are excluded from the build context.
+- **Port 8080, HTTP only.** The official ASP.NET Core images listen on port 8080. HTTPS is expected to be handled in front of the container by a proxy or the hosting platform.
+
+### Notes
+
+- Startup shows a warning about the HTTPS redirect port, because the container only serves HTTP. It is harmless.
+- Startup also shows two warnings about Data Protection keys not being persisted. They can be ignored here because the API uses JWT bearer tokens, not cookies.
+- The container reaches Azure SQL through the host's public IP address, so that IP must be allowed in the SQL server's **Networking** firewall settings.
+- The container and a locally run API share the same Azure database, so the same accounts and data are available in both.
+
+---
+
 ## Configuration
 
-Two values are secrets and are **not** stored in the repository. They are kept in [.NET User Secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) on your own machine:
+Two values are secrets and are **not** stored in the repository:
 
 1. The database connection string (it contains a password)
 2. The JWT signing key (anyone who has it could forge tokens)
 
-From the project folder (the one containing `TaskManagerAPI.csproj`), run:
+**When running locally with `dotnet run`,** they are kept in [.NET User Secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) on your own machine. From the project folder (the one containing `TaskManagerAPI.csproj`), run:
 
 ```bash
 dotnet user-secrets init
@@ -182,6 +251,8 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=tcp:<your-
 
 dotnet user-secrets set "Jwt:Key" "<a long random string of at least 32 characters>"
 ```
+
+**When running in Docker,** the same two values come from the `.env` file instead (see [Running with Docker](#running-with-docker)).
 
 Replace the placeholders with your own values. You can copy the connection string from the **Connection strings** page of your database in the Azure portal. The JWT key must be at least 32 characters long (256 bits) for the HS256 algorithm. A quick way to generate one in PowerShell:
 
@@ -246,7 +317,8 @@ The full exception is written to the log, so a reported `traceId` can be matched
 
 - Every request is logged with its method, path, status code, and duration.
 - Important events are logged with structured properties, such as registrations, successful logins, and failed login attempts (by user ID, never by password or token).
-- Logs go to the **console** and to **daily rolling files** in `logs/` (the last 14 files are kept). The `logs/` folder is excluded from Git.
+- Logs go to the **console** and to **daily rolling files** in `logs/` (the last 14 files are kept). The `logs/` folder is excluded from Git and from the Docker image.
+- In Docker, the console output is available with `docker compose logs -f api`.
 - Log levels and noisy framework overrides are configured in the `Serilog` section of `appsettings.json`.
 
 ---
@@ -287,7 +359,7 @@ The first test run failed with a real bug: the category check in `TaskService` o
 
 ### Limits
 
-SQLite is not SQL Server. Some behaviour differs (for example, case-insensitive text search), so these tests prove the application logic rather than every database detail. Integration tests against the real HTTP pipeline are a possible next step.
+SQLite is not SQL Server. Some behaviour differs (for example, case-insensitive text search), so these tests prove the application logic rather than every database detail.
 
 ---
 
@@ -389,7 +461,7 @@ Content-Type: application/json
 ```json
 {
   "token": "eyJhbGciOiJIUzI1NiIs...",
-  "expiresAt": "2026-12-23T19:30:00Z"
+  "expiresAt": "2026-12-26T19:30:00Z"
 }
 ```
 
@@ -479,7 +551,7 @@ Content-Type: application/json
   "title": "Finish quarterly report",
   "description": "Send to the team by Friday",
   "isCompleted": false,
-  "createdAt": "2026-12-23T18:30:00Z",
+  "createdAt": "2026-12-26T18:30:00Z",
   "categoryId": 1,
   "categoryName": "Work"
 }
@@ -506,7 +578,7 @@ Authorization: Bearer <token>
       "title": "Finish quarterly report",
       "description": "Send to the team by Friday",
       "isCompleted": false,
-      "createdAt": "2026-12-23T18:30:00Z",
+      "createdAt": "2026-12-26T18:30:00Z",
       "categoryId": 1,
       "categoryName": "Work"
     }
@@ -544,7 +616,7 @@ Content-Type: application/json
   "title": "Finish quarterly report",
   "description": "Send to the whole department",
   "isCompleted": false,
-  "createdAt": "2026-12-23T18:30:00Z",
+  "createdAt": "2026-12-26T18:30:00Z",
   "categoryId": 1,
   "categoryName": "Work"
 }
@@ -567,7 +639,7 @@ Authorization: Bearer <token>
   "title": "Finish quarterly report",
   "description": "Send to the whole department",
   "isCompleted": true,
-  "createdAt": "2026-12-23T18:30:00Z",
+  "createdAt": "2026-12-26T18:30:00Z",
   "categoryId": 1,
   "categoryName": "Work"
 }
@@ -671,7 +743,9 @@ Content-Type: application/json
 A ready-made Postman collection is included in the `postman/` folder at the root of the repository (next to the `.slnx` file).
 
 1. Import `postman/TaskManagerAPI.postman_collection.json` into Postman.
-2. Set the `baseUrl` collection variable to the address shown in your terminal when the app runs (for example `https://localhost:7103`).
+2. Set the `baseUrl` collection variable to the address of the running API:
+   - `http://localhost:8080` when running with Docker
+   - the address shown in your terminal when running with `dotnet run` (for example `https://localhost:7103`)
 3. Run **Register** or **Login** first. The collection stores the returned token in a `token` variable, and the other requests use it automatically as a Bearer token.
 
 To test ownership, register two users and save each token in its own variable. Then confirm that the second user cannot see, change, or delete the first user's tasks and categories, and cannot assign a task to the first user's category.
@@ -714,6 +788,7 @@ TaskManagerAPI/                       # Solution folder
 │   │   └── User.cs                   # User entity (email and password hash)
 │   ├── Properties/
 │   │   └── launchSettings.json       # Local run configuration
+│   ├── Dockerfile                    # Multi-stage build for the API image
 │   ├── appsettings.json              # Application configuration (no secrets)
 │   ├── Program.cs                    # Application entry point, service registration, pipeline
 │   └── TaskManagerAPI.csproj         # Project file
@@ -721,6 +796,9 @@ TaskManagerAPI/                       # Solution folder
 │   ├── TestDb.cs                     # Fresh in-memory SQLite database for each test
 │   └── TaskServiceTests.cs           # Ownership rule tests for TaskService
 ├── postman/                          # Postman collection
+├── .dockerignore                     # Keeps secrets, build output, and logs out of the image
+├── .env.example                      # Template for the Docker environment variables
+├── docker-compose.yml                # Runs the API container and passes in its settings
 ├── README.md
 └── TaskManagerAPI.slnx               # Solution file
 ```
@@ -744,8 +822,8 @@ TaskManagerAPI/                       # Solution folder
 - [x] Pagination, sorting, and search
 - [x] Global error handling and structured logging (Serilog)
 - [x] Unit tests with xUnit
-- [ ] Docker support
-- [ ] CI/CD pipeline with GitHub Actions
+- [x] Docker support (multi-stage Dockerfile and Docker Compose)
+- [ ] CI/CD pipeline with GitHub Actions (build, test, and build the Docker image on every push)
 - [ ] Cloud deployment (Azure)
 
 ---
@@ -785,8 +863,15 @@ This project is part of my journey to becoming a full backend developer. Key con
 - Unit testing with xUnit: Arrange, Act, Assert, and naming tests by method, condition, and expected result
 - Testing against in-memory SQLite instead of mocking `DbContext`, and why mocks cannot catch a missing query filter
 - Writing tests that found a real security bug, and proving a test works by breaking the code on purpose
+- Containers vs images, and writing a multi-stage Dockerfile that keeps the build tools out of the final image
+- Docker layer caching, and why the project file is restored before the rest of the source is copied
+- The Docker build context, and using `.dockerignore` to keep secrets, build output, and logs out of an image
+- Why User Secrets do not work in a container (Production environment) and how environment variables map to configuration (`__` becomes `:`)
+- Running as a non-root user, and giving that user a writable folder for log files
+- Running a container with Docker Compose, mapping ports, and reading container logs
+- Setting up Docker Desktop on Windows (WSL 2 and virtualization requirements)
 - Connecting to Azure SQL Database and managing firewall rules
-- Keeping secrets out of source control with User Secrets
+- Keeping secrets out of source control with User Secrets and a git-ignored `.env` file
 
 ---
 
