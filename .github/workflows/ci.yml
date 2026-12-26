@@ -1,0 +1,43 @@
+name: CI
+
+# When the workflow runs
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+# The workflow only needs to read the code. Giving it the least access it needs is good practice
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Restore packages
+        run: dotnet restore TaskManagerAPI.slnx
+
+      - name: Build
+        run: dotnet build TaskManagerAPI.slnx --no-restore -c Release
+
+      - name: Run tests
+        run: dotnet test TaskManagerAPI.slnx --no-build -c Release --verbosity normal
+
+  docker-image:
+    runs-on: ubuntu-latest
+    needs: build-and-test        # only runs if the build and tests passed
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Build the Docker image
+        run: docker build -f TaskManagerAPI/Dockerfile -t taskmanagerapi:ci .
